@@ -4,11 +4,23 @@ const addTlEl = document.getElementById('addTl');
 const addBtn = document.getElementById('addBtn');
 const siteList = document.getElementById('siteList');
 const msgEl = document.getElementById('msg');
+const providerSelect = document.getElementById('providerSelect');
+const saveProviderBtn = document.getElementById('saveProviderBtn');
+const baiduAppIdEl = document.getElementById('baiduAppId');
+const baiduSecretEl = document.getElementById('baiduSecret');
+const saveBaiduBtn = document.getElementById('saveBaiduBtn');
+const testBaiduBtn = document.getElementById('testBaiduBtn');
+const providerMsg = document.getElementById('providerMsg');
 
 let sites = [];
 
 function showMsg(text) {
   msgEl.textContent = text || '';
+}
+
+function showProviderMsg(text, isError) {
+  providerMsg.textContent = text || '';
+  providerMsg.style.color = isError ? '#d93025' : '#188038';
 }
 
 function fillTlSelect(selectEl, selected) {
@@ -58,21 +70,82 @@ function renderList() {
 
 async function load() {
   fillTlSelect(addTlEl, 'en');
-  const result = await chrome.storage.sync.get({
-    enabled: true,
-    sites: null,
-  });
-  enabledEl.checked = result.enabled !== false;
-  const { sites: normalized, migrated } = migrateSites(result.sites);
+  const [syncResult, localResult] = await Promise.all([
+    chrome.storage.sync.get({
+      enabled: true,
+      sites: null,
+      translateProvider: 'google_gtx',
+    }),
+    chrome.storage.local.get({ baiduAppId: '', baiduSecret: '' }),
+  ]);
+  enabledEl.checked = syncResult.enabled !== false;
+  const { sites: normalized, migrated } = migrateSites(syncResult.sites);
   sites = normalized;
-  if (!Array.isArray(result.sites) || migrated) {
+  if (!Array.isArray(syncResult.sites) || migrated) {
     await chrome.storage.sync.set({ sites });
   }
+  providerSelect.value = normalizeProvider(syncResult.translateProvider);
+  baiduAppIdEl.value = localResult.baiduAppId || '';
+  baiduSecretEl.value = localResult.baiduSecret || '';
   renderList();
 }
 
 enabledEl.addEventListener('change', async () => {
   await chrome.storage.sync.set({ enabled: enabledEl.checked });
+});
+
+saveProviderBtn.addEventListener('click', async () => {
+  const provider = normalizeProvider(providerSelect.value);
+  if (provider === PROVIDER_BAIDU) {
+    const appId = baiduAppIdEl.value;
+    const secret = baiduSecretEl.value;
+    if (!hasBaiduCredentials(appId, secret)) {
+      showProviderMsg('请先填写百度 APP ID 和密钥', true);
+      return;
+    }
+    await chrome.storage.local.set({
+      baiduAppId: String(appId).trim(),
+      baiduSecret: String(secret).trim(),
+    });
+  }
+  await chrome.storage.sync.set({ translateProvider: provider });
+  showProviderMsg('已保存默认翻译 API', false);
+});
+
+saveBaiduBtn.addEventListener('click', async () => {
+  const appId = String(baiduAppIdEl.value || '').trim();
+  const secret = String(baiduSecretEl.value || '').trim();
+  if (!hasBaiduCredentials(appId, secret)) {
+    showProviderMsg('APP ID 和密钥均不能为空', true);
+    return;
+  }
+  await chrome.storage.local.set({ baiduAppId: appId, baiduSecret: secret });
+  showProviderMsg('已保存百度凭证（仅本机）', false);
+});
+
+testBaiduBtn.addEventListener('click', async () => {
+  showProviderMsg('测试中…', false);
+  const appId = String(baiduAppIdEl.value || '').trim();
+  const secret = String(baiduSecretEl.value || '').trim();
+  if (!hasBaiduCredentials(appId, secret)) {
+    showProviderMsg('请先填写百度 APP ID 和密钥', true);
+    return;
+  }
+  await chrome.storage.local.set({ baiduAppId: appId, baiduSecret: secret });
+  chrome.runtime.sendMessage(
+    { type: 'TEST_TRANSLATE_PROVIDER', provider: 'baidu' },
+    (res) => {
+      if (chrome.runtime.lastError) {
+        showProviderMsg(chrome.runtime.lastError.message, true);
+        return;
+      }
+      if (res && res.ok) {
+        showProviderMsg('OK：' + res.text, false);
+      } else {
+        showProviderMsg((res && res.error) || '测试失败', true);
+      }
+    }
+  );
 });
 
 async function addSite() {

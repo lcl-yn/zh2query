@@ -39,13 +39,18 @@
         flex-wrap: wrap;
         align-items: center;
       }
-      input[type="text"] {
+      input[type="text"],
+      input[type="password"] {
         flex: 1;
         min-width: 180px;
         padding: 8px 10px;
         border: 1px solid #dadce0;
         border-radius: 6px;
         font-size: 13px;
+      }
+      button.secondary {
+        background: #e8f0fe;
+        color: #1a73e8;
       }
       select {
         padding: 8px 10px;
@@ -113,6 +118,48 @@
       <span>启用中文搜索自动翻译</span>
     </label>
 
+    <h2>翻译服务</h2>
+    <p class="lead" style="margin-bottom: 12px">
+      选择默认翻译 API。百度需在
+      <a href="https://fanyi-api.baidu.com/" target="_blank" rel="noopener"
+        >百度翻译开放平台</a
+      >
+      申请 APP ID 与密钥；密钥仅保存在本机。若控制台绑定了 IP 白名单，请加入本机出口 IP。
+    </p>
+    <div class="row">
+      <label for="providerSelect">默认翻译 API</label>
+      <select id="providerSelect" aria-label="默认翻译 API">
+        <option value="google_gtx">Google 免费接口</option>
+        <option value="baidu">百度翻译</option>
+      </select>
+      <button type="button" id="saveProviderBtn">保存默认 API</button>
+    </div>
+    <div id="baiduFields">
+      <div class="row">
+        <input
+          type="text"
+          id="baiduAppId"
+          placeholder="百度 APP ID"
+          autocomplete="off"
+        />
+      </div>
+      <div class="row">
+        <input
+          type="password"
+          id="baiduSecret"
+          placeholder="百度密钥"
+          autocomplete="off"
+        />
+      </div>
+      <div class="row">
+        <button type="button" id="saveBaiduBtn">保存凭证</button>
+        <button type="button" id="testBaiduBtn" class="secondary">
+          Test 连通性
+        </button>
+      </div>
+    </div>
+    <p class="msg" id="providerMsg"></p>
+
     <h2>网站名单</h2>
     <p class="msg" id="msg"></p>
     <div class="row">
@@ -129,6 +176,7 @@
     <p class="hint">
       安装时已包含常见 Google 域名（默认中译英）。修改后请刷新目标网页再试。
     </p>
+    <script src="shared/translate-providers.js"></script>
     <script src="shared/sites.js"></script>
     <script src="options.js"></script>
   </body>
