@@ -1,5 +1,8 @@
 const SETTINGS_KEY = 'enabled';
 const SITES_KEY = 'sites';
+const TRANSLATE_PROVIDER_KEY = 'translateProvider';
+const BAIDU_APP_ID_KEY = 'baiduAppId';
+const BAIDU_SECRET_KEY = 'baiduSecret';
 
 // DEFAULT_SITES comes from shared/sites.js when loaded via importScripts / tests
 async function getEnabled() {
@@ -21,13 +24,51 @@ async function setSites(sites) {
   await chrome.storage.sync.set({ [SITES_KEY]: Array.isArray(sites) ? sites : [] });
 }
 
+async function getTranslateProvider() {
+  const result = await chrome.storage.sync.get({
+    [TRANSLATE_PROVIDER_KEY]: 'google_gtx',
+  });
+  const v = result[TRANSLATE_PROVIDER_KEY];
+  return v === 'baidu' ? 'baidu' : 'google_gtx';
+}
+
+async function setTranslateProvider(provider) {
+  const v = provider === 'baidu' ? 'baidu' : 'google_gtx';
+  await chrome.storage.sync.set({ [TRANSLATE_PROVIDER_KEY]: v });
+}
+
+async function getBaiduCredentials() {
+  const result = await chrome.storage.local.get({
+    [BAIDU_APP_ID_KEY]: '',
+    [BAIDU_SECRET_KEY]: '',
+  });
+  return {
+    appId: String(result[BAIDU_APP_ID_KEY] || ''),
+    secret: String(result[BAIDU_SECRET_KEY] || ''),
+  };
+}
+
+async function setBaiduCredentials(appId, secret) {
+  await chrome.storage.local.set({
+    [BAIDU_APP_ID_KEY]: String(appId || '').trim(),
+    [BAIDU_SECRET_KEY]: String(secret || '').trim(),
+  });
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     SETTINGS_KEY,
     SITES_KEY,
+    TRANSLATE_PROVIDER_KEY,
+    BAIDU_APP_ID_KEY,
+    BAIDU_SECRET_KEY,
     getEnabled,
     setEnabled,
     getSites,
     setSites,
+    getTranslateProvider,
+    setTranslateProvider,
+    getBaiduCredentials,
+    setBaiduCredentials,
   };
 }

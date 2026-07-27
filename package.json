@@ -2,7 +2,7 @@
   "name": "chrome-zh2en-search",
   "private": true,
   "scripts": {
-    "test": "node tests/detect-chinese.test.js && node tests/parse-translate.test.js && node tests/sites.test.js && node tests/md5.test.js && node tests/baidu-sign.test.js",
+    "test": "node tests/detect-chinese.test.js && node tests/parse-translate.test.js && node tests/sites.test.js && node tests/md5.test.js && node tests/baidu-sign.test.js && node tests/translate-providers.test.js && node tests/settings-provider.test.js",
     "pack": "node pack.js",
     "icons": "node icons/render-icons.js"
   },
