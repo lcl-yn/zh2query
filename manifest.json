@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "中文搜索译英文",
-  "version": "1.1.0",
-  "description": "在指定网站将中文搜索词静默译成英文再搜索；可在选项页添加任意域名。",
+  "name": "中文搜索翻译",
+  "version": "1.2.0",
+  "description": "在指定网站将中文搜索词静默译成目标语言再搜索；每站可配置中译英/日/韩等。",
   "permissions": ["storage"],
   "host_permissions": ["*://*/*", "https://translate.googleapis.com/*"],
   "background": {

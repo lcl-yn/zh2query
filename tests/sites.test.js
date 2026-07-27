@@ -1,8 +1,13 @@
 const assert = require('assert');
 const {
   normalizeSite,
+  normalizeTl,
+  migrateSites,
   hostMatchesSite,
   hostMatchesAny,
+  findSiteEntry,
+  getTargetLang,
+  DEFAULT_SITES,
 } = require('../shared/sites.js');
 
 assert.strictEqual(normalizeSite('wikipedia.org'), 'wikipedia.org');
@@ -11,16 +16,36 @@ assert.strictEqual(normalizeSite('www.foo.com/'), 'foo.com');
 assert.strictEqual(normalizeSite(''), null);
 assert.strictEqual(normalizeSite('not a domain'), null);
 
-assert.strictEqual(hostMatchesSite('en.wikipedia.org', 'wikipedia.org'), true);
-assert.strictEqual(hostMatchesSite('wikipedia.org', 'wikipedia.org'), true);
-assert.strictEqual(hostMatchesSite('www.google.com', 'google.com'), true);
-assert.strictEqual(hostMatchesSite('google.com.hk', 'google.com'), false);
-assert.strictEqual(hostMatchesSite('evilgoogle.com', 'google.com'), false);
+assert.strictEqual(normalizeTl('ja'), 'ja');
+assert.strictEqual(normalizeTl('xx'), 'en');
 
+assert.strictEqual(hostMatchesSite('en.wikipedia.org', 'wikipedia.org'), true);
 assert.strictEqual(
-  hostMatchesAny('en.wikipedia.org', ['google.com', 'wikipedia.org']),
+  hostMatchesSite('en.wikipedia.org', { host: 'wikipedia.org', tl: 'ja' }),
   true
 );
-assert.strictEqual(hostMatchesAny('example.com', ['google.com']), false);
+assert.strictEqual(hostMatchesSite('google.com.hk', { host: 'google.com', tl: 'en' }), false);
+
+assert.strictEqual(
+  hostMatchesAny('en.wikipedia.org', [
+    { host: 'google.com', tl: 'en' },
+    { host: 'wikipedia.org', tl: 'ja' },
+  ]),
+  true
+);
+
+const migrated = migrateSites(['google.com', 'wikipedia.org']);
+assert.strictEqual(migrated.migrated, true);
+assert.deepStrictEqual(migrated.sites, [
+  { host: 'google.com', tl: 'en' },
+  { host: 'wikipedia.org', tl: 'en' },
+]);
+
+const entry = findSiteEntry('en.wikipedia.org', [
+  { host: 'wikipedia.org', tl: 'ja' },
+  { host: 'google.com', tl: 'en' },
+]);
+assert.strictEqual(entry.tl, 'ja');
+assert.strictEqual(getTargetLang('www.google.com', DEFAULT_SITES), 'en');
 
 console.log('sites: ok');

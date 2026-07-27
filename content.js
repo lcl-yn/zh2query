@@ -2,44 +2,47 @@
   const CHINESE_RE = /[\u4e00-\u9fff]/;
   let translating = false;
   let enabled = true;
-  let sites = typeof DEFAULT_SITES !== 'undefined' ? DEFAULT_SITES.slice() : [];
+  let sites =
+    typeof DEFAULT_SITES !== 'undefined'
+      ? DEFAULT_SITES.map((s) => ({ host: s.host, tl: s.tl }))
+      : [];
   let siteAllowed = false;
+  let targetTl = 'en';
 
-  function refreshSiteAllowed() {
+  function applySites(raw) {
+    if (typeof migrateSites === 'function') {
+      sites = migrateSites(raw).sites;
+    } else if (Array.isArray(raw)) {
+      sites = raw;
+    }
     siteAllowed =
       typeof hostMatchesAny === 'function' &&
       hostMatchesAny(location.hostname, sites);
+    targetTl =
+      typeof getTargetLang === 'function'
+        ? getTargetLang(location.hostname, sites)
+        : 'en';
   }
 
-  refreshSiteAllowed();
+  applySites(sites);
 
   try {
-    chrome.storage.sync.get(
-      {
-        enabled: true,
-        sites: typeof DEFAULT_SITES !== 'undefined' ? DEFAULT_SITES.slice() : [],
-      },
-      (result) => {
-        enabled = result.enabled !== false;
-        sites = Array.isArray(result.sites) ? result.sites : sites;
-        refreshSiteAllowed();
-      }
-    );
+    chrome.storage.sync.get({ enabled: true, sites: null }, (result) => {
+      enabled = result.enabled !== false;
+      applySites(result.sites);
+    });
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'sync') return;
       if (changes.enabled) {
         enabled = changes.enabled.newValue !== false;
       }
       if (changes.sites) {
-        sites = Array.isArray(changes.sites.newValue)
-          ? changes.sites.newValue
-          : sites;
-        refreshSiteAllowed();
+        applySites(changes.sites.newValue);
       }
     });
   } catch {
     enabled = true;
-    refreshSiteAllowed();
+    applySites(sites);
   }
 
   function hasChinese(text) {
@@ -151,17 +154,20 @@
   function requestTranslate(text) {
     return new Promise((resolve) => {
       try {
-        chrome.runtime.sendMessage({ type: 'TRANSLATE', text }, (response) => {
-          if (chrome.runtime.lastError) {
-            resolve(null);
-            return;
+        chrome.runtime.sendMessage(
+          { type: 'TRANSLATE', text, tl: targetTl },
+          (response) => {
+            if (chrome.runtime.lastError) {
+              resolve(null);
+              return;
+            }
+            if (response && response.ok && typeof response.text === 'string') {
+              resolve(response.text);
+            } else {
+              resolve(null);
+            }
           }
-          if (response && response.ok && typeof response.text === 'string') {
-            resolve(response.text);
-          } else {
-            resolve(null);
-          }
-        });
+        );
       } catch {
         resolve(null);
       }

@@ -2,9 +2,12 @@ importScripts('shared/parse-translate.js', 'shared/sites.js');
 
 const TRANSLATE_TIMEOUT_MS = 3000;
 
-async function translateZhToEn(text) {
+async function translateZhTo(text, tl) {
+  const target = normalizeTl(tl);
   const url =
-    'https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=en&dt=t&q=' +
+    'https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=' +
+    encodeURIComponent(target) +
+    '&dt=t&q=' +
     encodeURIComponent(text);
 
   const controller = new AbortController();
@@ -19,25 +22,29 @@ async function translateZhToEn(text) {
   }
 }
 
-chrome.runtime.onInstalled.addListener(() => {
+function ensureSitesMigrated() {
   chrome.storage.sync.get({ sites: null, enabled: true }, (result) => {
     const patch = {};
-    if (!Array.isArray(result.sites)) {
-      patch.sites = DEFAULT_SITES.slice();
-    }
     if (typeof result.enabled !== 'boolean') {
       patch.enabled = true;
+    }
+    const { sites, migrated } = migrateSites(result.sites);
+    if (!Array.isArray(result.sites) || migrated) {
+      patch.sites = sites;
     }
     if (Object.keys(patch).length) {
       chrome.storage.sync.set(patch);
     }
   });
-});
+}
+
+chrome.runtime.onInstalled.addListener(ensureSitesMigrated);
+ensureSitesMigrated();
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || message.type !== 'TRANSLATE') return;
 
-  translateZhToEn(String(message.text || ''))
+  translateZhTo(String(message.text || ''), message.tl)
     .then((translated) => sendResponse({ ok: true, text: translated }))
     .catch((err) =>
       sendResponse({

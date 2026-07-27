@@ -2,12 +2,12 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <title>网站名单 - 中文搜索译英文</title>
+    <title>网站名单 - 中文搜索翻译</title>
     <style>
       body {
         font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
         margin: 24px;
-        max-width: 560px;
+        max-width: 640px;
         color: #202124;
       }
       h1 {
@@ -36,13 +36,23 @@
         display: flex;
         gap: 8px;
         margin-bottom: 12px;
+        flex-wrap: wrap;
+        align-items: center;
       }
       input[type="text"] {
         flex: 1;
+        min-width: 180px;
         padding: 8px 10px;
         border: 1px solid #dadce0;
         border-radius: 6px;
         font-size: 13px;
+      }
+      select {
+        padding: 8px 10px;
+        border: 1px solid #dadce0;
+        border-radius: 6px;
+        font-size: 13px;
+        background: #fff;
       }
       button {
         padding: 8px 14px;
@@ -67,10 +77,15 @@
       li {
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        gap: 10px;
         padding: 8px 0;
         border-bottom: 1px solid #f1f3f4;
         font-size: 13px;
+      }
+      li .host {
+        flex: 1;
+        min-width: 0;
+        word-break: break-all;
       }
       .msg {
         font-size: 12px;
@@ -87,15 +102,15 @@
     </style>
   </head>
   <body>
-    <h1>中文搜索译英文</h1>
+    <h1>中文搜索翻译</h1>
     <p class="lead">
-      只在下方名单中的网站上生效：搜索框输入中文并搜索时，会先静默译成英文再搜索。
-      添加域名即可（如 <code>wikipedia.org</code>），会匹配其子域名。
+      只在下方名单中的网站上生效：搜索框输入中文并搜索时，会先按该站配置的翻译类型静默翻译再搜索。
+      添加域名（如 <code>wikipedia.org</code>）并选择翻译类型；默认中译英，会匹配子域名。
     </p>
 
     <label class="switch">
       <input type="checkbox" id="enabled" />
-      <span>启用中文搜索自动译英文</span>
+      <span>启用中文搜索自动翻译</span>
     </label>
 
     <h2>网站名单</h2>
@@ -107,11 +122,12 @@
         placeholder="例如 wikipedia.org"
         autocomplete="off"
       />
+      <select id="addTl" aria-label="翻译类型"></select>
       <button type="button" id="addBtn">添加</button>
     </div>
     <ul id="siteList"></ul>
     <p class="hint">
-      安装时已包含常见 Google 域名。修改名单后，请刷新目标网页再试。
+      安装时已包含常见 Google 域名（默认中译英）。修改后请刷新目标网页再试。
     </p>
     <script src="shared/sites.js"></script>
     <script src="options.js"></script>
