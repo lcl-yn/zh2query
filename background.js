@@ -1,4 +1,4 @@
-importScripts('shared/parse-translate.js');
+importScripts('shared/parse-translate.js', 'shared/sites.js');
 
 const TRANSLATE_TIMEOUT_MS = 3000;
 
@@ -18,6 +18,21 @@ async function translateZhToEn(text) {
     clearTimeout(timer);
   }
 }
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.sync.get({ sites: null, enabled: true }, (result) => {
+    const patch = {};
+    if (!Array.isArray(result.sites)) {
+      patch.sites = DEFAULT_SITES.slice();
+    }
+    if (typeof result.enabled !== 'boolean') {
+      patch.enabled = true;
+    }
+    if (Object.keys(patch).length) {
+      chrome.storage.sync.set(patch);
+    }
+  });
+});
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || message.type !== 'TRANSLATE') return;

@@ -7,7 +7,7 @@
       body {
         font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
         margin: 12px 14px;
-        width: 260px;
+        width: 280px;
         color: #202124;
       }
       h1 {
@@ -28,15 +28,29 @@
         line-height: 1.45;
         color: #5f6368;
       }
+      a {
+        font-size: 12px;
+        color: #1a73e8;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      .links {
+        margin-top: 12px;
+      }
     </style>
   </head>
   <body>
-    <h1>Google 中文搜索译英文</h1>
+    <h1>中文搜索译英文</h1>
     <label>
       <input type="checkbox" id="enabled" />
       <span>中文搜索自动译英文</span>
     </label>
-    <p>开启后，在 Google 搜索含中文的词会先译成英文再搜索（静默，无提示）。</p>
+    <p>开启后，在名单网站搜索含中文的词会先译成英文再搜索（静默）。</p>
+    <div class="links">
+      <a href="#" id="openOptions">管理网站名单…</a>
+    </div>
     <script src="popup.js"></script>
   </body>
 </html>

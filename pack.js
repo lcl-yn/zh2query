@@ -19,6 +19,8 @@ for (const f of [
   'content.js',
   'popup.html',
   'popup.js',
+  'options.html',
+  'options.js',
   'README.md',
 ]) {
   fs.copyFileSync(path.join(root, f), path.join(pkg, f));

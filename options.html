@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>网站名单 - 中文搜索译英文</title>
+    <style>
+      body {
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        margin: 24px;
+        max-width: 560px;
+        color: #202124;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 8px;
+      }
+      .lead {
+        color: #5f6368;
+        font-size: 13px;
+        line-height: 1.5;
+        margin: 0 0 20px;
+      }
+      label.switch {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        margin-bottom: 20px;
+        cursor: pointer;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0 0 10px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      input[type="text"] {
+        flex: 1;
+        padding: 8px 10px;
+        border: 1px solid #dadce0;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      button {
+        padding: 8px 14px;
+        border: none;
+        border-radius: 6px;
+        background: #1a73e8;
+        color: #fff;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      button.danger {
+        background: transparent;
+        color: #d93025;
+        border: 1px solid #f1a9a4;
+        padding: 4px 10px;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid #f1f3f4;
+        font-size: 13px;
+      }
+      .msg {
+        font-size: 12px;
+        color: #d93025;
+        min-height: 18px;
+        margin: 0 0 8px;
+      }
+      .hint {
+        margin-top: 16px;
+        font-size: 12px;
+        color: #5f6368;
+        line-height: 1.45;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>中文搜索译英文</h1>
+    <p class="lead">
+      只在下方名单中的网站上生效：搜索框输入中文并搜索时，会先静默译成英文再搜索。
+      添加域名即可（如 <code>wikipedia.org</code>），会匹配其子域名。
+    </p>
+
+    <label class="switch">
+      <input type="checkbox" id="enabled" />
+      <span>启用中文搜索自动译英文</span>
+    </label>
+
+    <h2>网站名单</h2>
+    <p class="msg" id="msg"></p>
+    <div class="row">
+      <input
+        type="text"
+        id="siteInput"
+        placeholder="例如 wikipedia.org"
+        autocomplete="off"
+      />
+      <button type="button" id="addBtn">添加</button>
+    </div>
+    <ul id="siteList"></ul>
+    <p class="hint">
+      安装时已包含常见 Google 域名。修改名单后，请刷新目标网页再试。
+    </p>
+    <script src="shared/sites.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

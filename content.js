@@ -2,33 +2,90 @@
   const CHINESE_RE = /[\u4e00-\u9fff]/;
   let translating = false;
   let enabled = true;
+  let sites = typeof DEFAULT_SITES !== 'undefined' ? DEFAULT_SITES.slice() : [];
+  let siteAllowed = false;
+
+  function refreshSiteAllowed() {
+    siteAllowed =
+      typeof hostMatchesAny === 'function' &&
+      hostMatchesAny(location.hostname, sites);
+  }
+
+  refreshSiteAllowed();
 
   try {
-    chrome.storage.sync.get({ enabled: true }, (result) => {
-      enabled = result.enabled !== false;
-    });
+    chrome.storage.sync.get(
+      {
+        enabled: true,
+        sites: typeof DEFAULT_SITES !== 'undefined' ? DEFAULT_SITES.slice() : [],
+      },
+      (result) => {
+        enabled = result.enabled !== false;
+        sites = Array.isArray(result.sites) ? result.sites : sites;
+        refreshSiteAllowed();
+      }
+    );
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'sync' && changes.enabled) {
+      if (area !== 'sync') return;
+      if (changes.enabled) {
         enabled = changes.enabled.newValue !== false;
+      }
+      if (changes.sites) {
+        sites = Array.isArray(changes.sites.newValue)
+          ? changes.sites.newValue
+          : sites;
+        refreshSiteAllowed();
       }
     });
   } catch {
     enabled = true;
+    refreshSiteAllowed();
   }
 
   function hasChinese(text) {
     return typeof text === 'string' && CHINESE_RE.test(text);
   }
 
-  function findSearchInput() {
+  function isEditableField(el) {
+    if (!el || el.disabled || el.readOnly) return false;
+    const tag = el.tagName;
+    if (tag === 'TEXTAREA') return true;
+    if (tag !== 'INPUT') return false;
+    const type = (el.type || 'text').toLowerCase();
     return (
-      document.querySelector('textarea[name="q"]') ||
-      document.querySelector('input[name="q"]') ||
-      document.querySelector('form[role="search"] textarea') ||
-      document.querySelector('form[role="search"] input[type="text"]') ||
-      document.querySelector('textarea[aria-label][role="combobox"]') ||
-      document.querySelector('input[aria-label][role="combobox"]')
+      type === 'text' ||
+      type === 'search' ||
+      type === '' ||
+      type === 'url' ||
+      !el.type
     );
+  }
+
+  function findSearchInput(eventTarget) {
+    if (isEditableField(eventTarget) && hasChinese((eventTarget.value || '').trim())) {
+      return eventTarget;
+    }
+
+    const selectors = [
+      'textarea[name="q"]',
+      'input[name="q"]',
+      'input[type="search"]',
+      'form[role="search"] textarea',
+      'form[role="search"] input[type="search"]',
+      'form[role="search"] input[type="text"]',
+      '#searchInput',
+      '#search',
+      'input[name="search"]',
+      'input[name="search_query"]',
+      'textarea[aria-label][role="combobox"]',
+      'input[aria-label][role="combobox"]',
+    ];
+
+    for (const sel of selectors) {
+      const el = document.querySelector(sel);
+      if (el && isEditableField(el)) return el;
+    }
+    return null;
   }
 
   function setInputValue(input, value) {
@@ -46,11 +103,49 @@
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  function navigateWithQuery(text) {
+  function isGoogleHost() {
+    const h = location.hostname.toLowerCase();
+    return h === 'google.com' || h.endsWith('.google.com') || /(^|\.)google\.[a-z.]+$/.test(h);
+  }
+
+  function continueSearch(input, text) {
+    if (input && document.contains(input)) {
+      setInputValue(input, text);
+      const form = input.closest('form');
+      if (form) {
+        translating = true;
+        if (typeof form.requestSubmit === 'function') {
+          form.requestSubmit();
+        } else {
+          form.submit();
+        }
+        setTimeout(() => {
+          translating = false;
+        }, 1500);
+        return;
+      }
+    }
+
     const url = new URL(location.href);
-    url.pathname = '/search';
-    url.searchParams.set('q', text);
-    location.assign(url.toString());
+    if (isGoogleHost()) {
+      url.pathname = '/search';
+      url.searchParams.set('q', text);
+      location.assign(url.toString());
+      return;
+    }
+    if (url.searchParams.has('q')) {
+      url.searchParams.set('q', text);
+      location.assign(url.toString());
+      return;
+    }
+    if (url.searchParams.has('search')) {
+      url.searchParams.set('search', text);
+      location.assign(url.toString());
+      return;
+    }
+    if (input && document.contains(input)) {
+      setInputValue(input, text);
+    }
   }
 
   function requestTranslate(text) {
@@ -73,21 +168,19 @@
     });
   }
 
-  function pickQueryFromEvent(event) {
-    const input = findSearchInput();
-    if (input && (input.value || '').trim()) {
-      return { input, text: (input.value || '').trim() };
-    }
-    return null;
+  function pickQuery(event) {
+    const target = event && event.target;
+    const input = findSearchInput(target);
+    if (!input) return null;
+    const text = (input.value || '').trim();
+    if (!text) return null;
+    return { input, text };
   }
 
-  /**
-   * 必须同步 preventDefault：任何 await 之后再拦，Google 已经带着中文跳走了。
-   */
   function handleSearchIntent(event) {
-    if (translating || !enabled) return;
+    if (translating || !enabled || !siteAllowed) return;
 
-    const picked = pickQueryFromEvent(event);
+    const picked = pickQuery(event);
     if (!picked) return;
 
     const { input, text: original } = picked;
@@ -109,13 +202,9 @@
           translated && translated.trim() && translated.trim() !== original
             ? translated.trim()
             : original;
-
-        if (input && document.contains(input)) {
-          setInputValue(input, next);
-        }
-        navigateWithQuery(next);
+        continueSearch(input, next);
       } catch {
-        navigateWithQuery(original);
+        continueSearch(input, original);
       } finally {
         setTimeout(() => {
           translating = false;
@@ -126,38 +215,40 @@
 
   function onKeyDown(event) {
     if (event.key !== 'Enter' || event.isComposing || event.repeat) return;
-    const input = findSearchInput();
-    if (!input) return;
+    if (!siteAllowed || !enabled) return;
     const t = event.target;
-    if (t !== input && !input.contains(t) && !(t && t.closest && t.closest('[role="combobox"]'))) {
-      // 仍允许：焦点在搜索框相关控件上
-      if (!(t && (t.name === 'q' || (t.getAttribute && t.getAttribute('name') === 'q')))) {
-        return;
-      }
-    }
+    if (!isEditableField(t) && !findSearchInput(t)) return;
     handleSearchIntent(event);
   }
 
   function onSubmit(event) {
+    if (!siteAllowed || !enabled) return;
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
-    const input = findSearchInput();
-    if (!input || !form.contains(input)) return;
     handleSearchIntent(event);
   }
 
   function onClick(event) {
+    if (!siteAllowed || !enabled) return;
     const btn = event.target.closest(
-      'input[name="btnK"], button[aria-label="Google Search"], input[aria-label="Google Search"], button[type="submit"], center input[type="submit"]'
+      [
+        'input[name="btnK"]',
+        'button[aria-label="Google Search"]',
+        'input[aria-label="Google Search"]',
+        'button[type="submit"]',
+        'input[type="submit"]',
+        'button.searchButton',
+        '#searchButton',
+        'button.cdx-search-input__end-button',
+      ].join(', ')
     );
     if (!btn) return;
-    if (!findSearchInput()) return;
     handleSearchIntent(event);
   }
 
-  /** 已带着中文 q 进入结果页时（拦截失败或地址栏直达）再改写一次 */
   function rewriteLandingQuery() {
-    if (translating || !enabled) return;
+    if (translating || !enabled || !siteAllowed) return;
+    if (!isGoogleHost()) return;
     if (!location.pathname.startsWith('/search')) return;
 
     const q = (new URLSearchParams(location.search).get('q') || '').trim();
@@ -180,7 +271,9 @@
             ? translated.trim()
             : null;
         if (next) {
-          navigateWithQuery(next);
+          const url = new URL(location.href);
+          url.searchParams.set('q', next);
+          location.assign(url.toString());
         }
       } finally {
         setTimeout(() => {

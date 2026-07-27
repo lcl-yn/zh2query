@@ -1,28 +1,32 @@
-# Google 中文搜索译英文
+# 中文搜索译英文
 
-在 Google 搜索页输入中文并搜索时，扩展会静默将查询译成英文再搜索。默认开启，可在扩展弹层关闭。
+在指定网站（默认含 Google）输入中文并搜索时，扩展会静默将查询译成英文再搜索。可在选项页添加任意域名（如 `wikipedia.org`）。
 
-## 安装（Chrome / Edge）
+## 安装（Edge / Chrome）
 
-1. 打开 `chrome://extensions`（Edge：`edge://extensions`）
-2. 开启「开发者模式」
-3. 「加载已解压的扩展程序」，选择本仓库根目录（含 `manifest.json` 的目录）
-4. 打开 [Google](https://www.google.com)，输入中文搜索词试一下
+1. 打开 `edge://extensions`（Chrome：`chrome://extensions`）
+2. 开启「开发人员模式」
+3. 「加载解压缩的扩展程序」，选择本仓库根目录（或 `dist/google-zh2en-search`）
+4. 若提示权限变更，请允许「读取和更改所有网站数据」（用于自选站点）
 
 ## 使用
 
-- 默认：含中文的查询会先译成英文再搜
-- 点击扩展图标可开关「中文搜索自动译英文」
-- 翻译失败或超时时，仍用原文搜索
+1. 点击扩展图标可开关功能  
+2. 打开「管理网站名单…」或扩展详情里的「扩展选项」  
+3. 添加域名，例如：`wikipedia.org`  
+4. 刷新目标网页后，在搜索框输入中文再搜索  
 
-## 开发
+## 打包
 
 ```bash
 npm test
+npm run pack
 ```
+
+生成：`dist/google-zh2en-search-*.crx` / `*.zip`
 
 ## 说明
 
-- 仅作用于常见 Google 搜索域名
-- 翻译使用 Google Translate 公开网页接口，无需 API Key
-- 接口若变更可能导致翻译失败（失败时回退原文）
+- 只在名单域名（含子域）上生效  
+- 自动识别常见搜索框；个别站点若无效，可反馈  
+- 翻译使用 Google Translate 公开接口，失败时回退原文  
