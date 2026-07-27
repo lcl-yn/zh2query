@@ -4,7 +4,11 @@
   "version": "1.2.0",
   "description": "在指定网站将中文搜索词静默译成目标语言再搜索；每站可配置中译英/日/韩等。",
   "permissions": ["storage"],
-  "host_permissions": ["*://*/*", "https://translate.googleapis.com/*"],
+  "host_permissions": [
+    "*://*/*",
+    "https://translate.googleapis.com/*",
+    "https://fanyi-api.baidu.com/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
