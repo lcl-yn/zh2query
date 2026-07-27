@@ -1,0 +1,8 @@
+{
+  "name": "chrome-zh2en-search",
+  "private": true,
+  "scripts": {
+    "test": "node tests/detect-chinese.test.js && node tests/parse-translate.test.js",
+    "pack": "node pack.js"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Google 中文搜索译英文",
+  "version": "1.0.1",
+  "description": "在 Google 搜索页将中文查询静默译成英文再搜索。",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.google.com/*",
+    "https://www.google.com.hk/*",
+    "https://www.google.co.jp/*",
+    "https://www.google.co.uk/*",
+    "https://www.google.com.tw/*",
+    "https://www.google.com.sg/*",
+    "https://translate.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "中文搜索译英文"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.google.com/*",
+        "https://www.google.com.hk/*",
+        "https://www.google.co.jp/*",
+        "https://www.google.co.uk/*",
+        "https://www.google.com.tw/*",
+        "https://www.google.com.sg/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

@@ -1,0 +1,4 @@
+node_modules/
+dist/
+*.pem
+google-zh2en-search.pem

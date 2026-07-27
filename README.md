@@ -1,37 +1,28 @@
-# chrome-zh2en-search
+# Google 中文搜索译英文
 
-#### 介绍
-google 搜索 自动 中译英
+在 Google 搜索页输入中文并搜索时，扩展会静默将查询译成英文再搜索。默认开启，可在扩展弹层关闭。
 
-#### 软件架构
-软件架构说明
+## 安装（Chrome / Edge）
 
+1. 打开 `chrome://extensions`（Edge：`edge://extensions`）
+2. 开启「开发者模式」
+3. 「加载已解压的扩展程序」，选择本仓库根目录（含 `manifest.json` 的目录）
+4. 打开 [Google](https://www.google.com)，输入中文搜索词试一下
 
-#### 安装教程
+## 使用
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+- 默认：含中文的查询会先译成英文再搜
+- 点击扩展图标可开关「中文搜索自动译英文」
+- 翻译失败或超时时，仍用原文搜索
 
-#### 使用说明
+## 开发
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+```bash
+npm test
+```
 
-#### 参与贡献
+## 说明
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
-
-
-#### 特技
-
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+- 仅作用于常见 Google 搜索域名
+- 翻译使用 Google Translate 公开网页接口，无需 API Key
+- 接口若变更可能导致翻译失败（失败时回退原文）

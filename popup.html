@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>中文搜索译英文</title>
+    <style>
+      body {
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        margin: 12px 14px;
+        width: 260px;
+        color: #202124;
+      }
+      h1 {
+        font-size: 14px;
+        margin: 0 0 10px;
+        font-weight: 600;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      p {
+        margin: 10px 0 0;
+        font-size: 12px;
+        line-height: 1.45;
+        color: #5f6368;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Google 中文搜索译英文</h1>
+    <label>
+      <input type="checkbox" id="enabled" />
+      <span>中文搜索自动译英文</span>
+    </label>
+    <p>开启后，在 Google 搜索含中文的词会先译成英文再搜索（静默，无提示）。</p>
+    <script src="popup.js"></script>
+  </body>
+</html>
