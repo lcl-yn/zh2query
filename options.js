@@ -48,6 +48,23 @@ function renderList() {
   sites.forEach((site) => {
     const li = document.createElement('li');
 
+    const enableLabel = document.createElement('label');
+    enableLabel.title = '启用本站翻译';
+    enableLabel.style.cssText =
+      'display:flex;align-items:center;gap:4px;font-size:12px;color:#5f6368;cursor:pointer;flex-shrink:0;';
+    const enableCb = document.createElement('input');
+    enableCb.type = 'checkbox';
+    enableCb.checked = site.enabled !== false;
+    enableCb.setAttribute('aria-label', site.host + ' 启用翻译');
+    enableCb.addEventListener('change', async () => {
+      site.enabled = enableCb.checked;
+      await chrome.storage.sync.set({ sites });
+    });
+    const enableText = document.createElement('span');
+    enableText.textContent = '启用';
+    enableLabel.appendChild(enableCb);
+    enableLabel.appendChild(enableText);
+
     const hostSpan = document.createElement('span');
     hostSpan.className = 'host';
     hostSpan.textContent = site.host;
@@ -70,6 +87,7 @@ function renderList() {
       renderList();
     });
 
+    li.appendChild(enableLabel);
     li.appendChild(hostSpan);
     li.appendChild(tlSelect);
     li.appendChild(btn);
@@ -170,7 +188,7 @@ async function addSite() {
     return;
   }
   const tl = normalizeTl(addTlEl.value);
-  sites.push({ host, tl });
+  sites.push({ host, tl, enabled: true });
   sites.sort((a, b) => a.host.localeCompare(b.host));
   await chrome.storage.sync.set({ sites });
   siteInput.value = '';

@@ -7,7 +7,7 @@
       body {
         font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
         margin: 12px 14px;
-        width: 280px;
+        width: 300px;
         color: #202124;
       }
       h1 {
@@ -21,6 +21,9 @@
         gap: 8px;
         font-size: 13px;
         cursor: pointer;
+      }
+      label + label {
+        margin-top: 8px;
       }
       p {
         margin: 10px 0 0;
@@ -39,6 +42,35 @@
       .links {
         margin-top: 12px;
       }
+      .status {
+        margin-top: 12px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: #f1f3f4;
+        font-size: 12px;
+        line-height: 1.45;
+        color: #3c4043;
+      }
+      .status.warn {
+        background: #fef7e0;
+        color: #b06000;
+      }
+      .status.error {
+        background: #fce8e6;
+        color: #c5221f;
+      }
+      .status.muted {
+        color: #5f6368;
+      }
+      .status .label {
+        font-weight: 600;
+        margin-bottom: 2px;
+      }
+      .hint-keys {
+        margin-top: 8px;
+        font-size: 11px;
+        color: #80868b;
+      }
     </style>
   </head>
   <body>
@@ -47,9 +79,18 @@
       <input type="checkbox" id="enabled" />
       <span>中文搜索自动翻译</span>
     </label>
-    <p>开启后，在名单网站搜索含中文的词会先按该站配置译成目标语言再搜索（静默）。</p>
+    <label>
+      <input type="checkbox" id="showLastTranslate" />
+      <span>显示最近翻译状态</span>
+    </label>
+    <p>
+      开启后，在名单网站搜索含中文的词会先按该站配置译成目标语言再搜索。按住
+      <kbd>Alt</kbd>+回车可跳过翻译。
+    </p>
+    <div class="status muted" id="lastStatus">最近尚无翻译记录</div>
+    <p class="hint-keys">可在选项页为单个网站关闭翻译。</p>
     <div class="links">
-      <a href="#" id="openOptions">管理网站名单…</a>
+      <a href="#" id="openOptions">管理网站与翻译服务…</a>
     </div>
     <script src="popup.js"></script>
   </body>

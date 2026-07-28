@@ -37,9 +37,33 @@ assert.strictEqual(
 const migrated = migrateSites(['google.com', 'wikipedia.org']);
 assert.strictEqual(migrated.migrated, true);
 assert.deepStrictEqual(migrated.sites, [
-  { host: 'google.com', tl: 'en' },
-  { host: 'wikipedia.org', tl: 'en' },
+  { host: 'google.com', tl: 'en', enabled: true },
+  { host: 'wikipedia.org', tl: 'en', enabled: true },
 ]);
+
+const withEnabled = migrateSites([
+  { host: 'wikipedia.org', tl: 'ja', enabled: false },
+]);
+assert.strictEqual(withEnabled.sites[0].enabled, false);
+
+const {
+  isSiteTranslateEnabled,
+  normalizeSiteEnabled,
+} = require('../shared/sites.js');
+assert.strictEqual(normalizeSiteEnabled(undefined), true);
+assert.strictEqual(normalizeSiteEnabled(false), false);
+assert.strictEqual(
+  isSiteTranslateEnabled('en.wikipedia.org', [
+    { host: 'wikipedia.org', tl: 'ja', enabled: false },
+  ]),
+  false
+);
+assert.strictEqual(
+  isSiteTranslateEnabled('en.wikipedia.org', [
+    { host: 'wikipedia.org', tl: 'ja', enabled: true },
+  ]),
+  true
+);
 
 const entry = findSiteEntry('en.wikipedia.org', [
   { host: 'wikipedia.org', tl: 'ja' },

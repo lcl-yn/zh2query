@@ -10,12 +10,12 @@ const TARGET_LANGS = [
 const ALLOWED_TL = TARGET_LANGS.map((x) => x.code);
 
 const DEFAULT_SITES = [
-  { host: 'google.com', tl: 'en' },
-  { host: 'google.com.hk', tl: 'en' },
-  { host: 'google.co.jp', tl: 'en' },
-  { host: 'google.co.uk', tl: 'en' },
-  { host: 'google.com.tw', tl: 'en' },
-  { host: 'google.com.sg', tl: 'en' },
+  { host: 'google.com', tl: 'en', enabled: true },
+  { host: 'google.com.hk', tl: 'en', enabled: true },
+  { host: 'google.co.jp', tl: 'en', enabled: true },
+  { host: 'google.co.uk', tl: 'en', enabled: true },
+  { host: 'google.com.tw', tl: 'en', enabled: true },
+  { host: 'google.com.sg', tl: 'en', enabled: true },
 ];
 
 /**
@@ -67,13 +67,29 @@ function siteHost(site) {
 }
 
 /**
- * 将任意 sites 存储值规范为 {host,tl}[]；若有迁移则返回 { sites, migrated }。
+ * 规范化站点启用开关，缺省为 true。
+ * @param {unknown} enabled
+ * @returns {boolean}
+ */
+function normalizeSiteEnabled(enabled) {
+  return enabled !== false;
+}
+
+/**
+ * 将任意 sites 存储值规范为 {host,tl,enabled}[]；若有迁移则返回 { sites, migrated }。
  * @param {unknown} raw
- * @returns {{ sites: Array<{host:string,tl:string}>, migrated: boolean }}
+ * @returns {{ sites: Array<{host:string,tl:string,enabled:boolean}>, migrated: boolean }}
  */
 function migrateSites(raw) {
   if (!Array.isArray(raw) || raw.length === 0) {
-    return { sites: DEFAULT_SITES.map((s) => ({ host: s.host, tl: s.tl })), migrated: true };
+    return {
+      sites: DEFAULT_SITES.map((s) => ({
+        host: s.host,
+        tl: s.tl,
+        enabled: true,
+      })),
+      migrated: true,
+    };
   }
 
   let migrated = false;
@@ -83,14 +99,20 @@ function migrateSites(raw) {
   for (const item of raw) {
     let host;
     let tl = 'en';
+    let enabled = true;
     if (typeof item === 'string') {
       host = normalizeSite(item) || String(item).toLowerCase();
       tl = 'en';
+      enabled = true;
       migrated = true;
     } else if (item && typeof item === 'object') {
-      host = normalizeSite(item.host) || (typeof item.host === 'string' ? item.host.toLowerCase() : '');
+      host =
+        normalizeSite(item.host) ||
+        (typeof item.host === 'string' ? item.host.toLowerCase() : '');
       tl = normalizeTl(item.tl);
+      enabled = normalizeSiteEnabled(item.enabled);
       if (!item.tl || item.tl !== tl) migrated = true;
+      if (typeof item.enabled !== 'boolean') migrated = true;
     } else {
       migrated = true;
       continue;
@@ -100,11 +122,18 @@ function migrateSites(raw) {
       continue;
     }
     seen[host] = true;
-    out.push({ host, tl });
+    out.push({ host, tl, enabled });
   }
 
   if (out.length === 0) {
-    return { sites: DEFAULT_SITES.map((s) => ({ host: s.host, tl: s.tl })), migrated: true };
+    return {
+      sites: DEFAULT_SITES.map((s) => ({
+        host: s.host,
+        tl: s.tl,
+        enabled: true,
+      })),
+      migrated: true,
+    };
   }
   return { sites: out, migrated };
 }
@@ -137,8 +166,8 @@ function hostMatchesAny(hostname, sites) {
 /**
  * 返回命中的站点配置（最长 host 优先，避免短域名误伤时仍可精确）。
  * @param {string} hostname
- * @param {Array<{host:string,tl:string}>} sites
- * @returns {{host:string,tl:string}|null}
+ * @param {Array<{host:string,tl:string,enabled?:boolean}>} sites
+ * @returns {{host:string,tl:string,enabled:boolean}|null}
  */
 function findSiteEntry(hostname, sites) {
   if (!Array.isArray(sites) || !hostname) return null;
@@ -147,7 +176,15 @@ function findSiteEntry(hostname, sites) {
     if (!hostMatchesSite(hostname, site)) continue;
     const host = siteHost(site);
     if (!best || host.length > siteHost(best).length) {
-      best = typeof site === 'string' ? { host, tl: 'en' } : { host, tl: normalizeTl(site.tl) };
+      if (typeof site === 'string') {
+        best = { host, tl: 'en', enabled: true };
+      } else {
+        best = {
+          host,
+          tl: normalizeTl(site.tl),
+          enabled: normalizeSiteEnabled(site.enabled),
+        };
+      }
     }
   }
   return best;
@@ -164,6 +201,17 @@ function getTargetLang(hostname, sites) {
   return entry ? entry.tl : 'en';
 }
 
+/**
+ * 当前 host 是否在名单中且启用了翻译。
+ * @param {string} hostname
+ * @param {Array<{host:string,tl?:string,enabled?:boolean}>} sites
+ * @returns {boolean}
+ */
+function isSiteTranslateEnabled(hostname, sites) {
+  const entry = findSiteEntry(hostname, sites);
+  return !!(entry && entry.enabled !== false);
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     TARGET_LANGS,
@@ -171,11 +219,13 @@ if (typeof module !== 'undefined' && module.exports) {
     DEFAULT_SITES,
     normalizeSite,
     normalizeTl,
+    normalizeSiteEnabled,
     siteHost,
     migrateSites,
     hostMatchesSite,
     hostMatchesAny,
     findSiteEntry,
     getTargetLang,
+    isSiteTranslateEnabled,
   };
 }

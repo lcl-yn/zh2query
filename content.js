@@ -4,7 +4,11 @@
   let enabled = true;
   let sites =
     typeof DEFAULT_SITES !== 'undefined'
-      ? DEFAULT_SITES.map((s) => ({ host: s.host, tl: s.tl }))
+      ? DEFAULT_SITES.map((s) => ({
+          host: s.host,
+          tl: s.tl,
+          enabled: s.enabled !== false,
+        }))
       : [];
   let siteAllowed = false;
   let targetTl = 'en';
@@ -15,9 +19,13 @@
     } else if (Array.isArray(raw)) {
       sites = raw;
     }
-    siteAllowed =
-      typeof hostMatchesAny === 'function' &&
-      hostMatchesAny(location.hostname, sites);
+    if (typeof isSiteTranslateEnabled === 'function') {
+      siteAllowed = isSiteTranslateEnabled(location.hostname, sites);
+    } else {
+      siteAllowed =
+        typeof hostMatchesAny === 'function' &&
+        hostMatchesAny(location.hostname, sites);
+    }
     targetTl =
       typeof getTargetLang === 'function'
         ? getTargetLang(location.hostname, sites)
@@ -219,11 +227,40 @@
     })();
   }
 
+  function recordStatus(payload) {
+    try {
+      chrome.runtime.sendMessage(
+        Object.assign({ type: 'RECORD_TRANSLATE_STATUS' }, payload),
+        () => {
+          void chrome.runtime.lastError;
+        }
+      );
+    } catch {
+      /* ignore */
+    }
+  }
+
   function onKeyDown(event) {
     if (event.key !== 'Enter' || event.isComposing || event.repeat) return;
     if (!siteAllowed || !enabled) return;
     const t = event.target;
     if (!isEditableField(t) && !findSearchInput(t)) return;
+
+    // Alt+Enter：跳过翻译，用原文搜索
+    if (event.altKey) {
+      const picked = pickQuery(event);
+      if (picked && hasChinese(picked.text)) {
+        recordStatus({
+          q: picked.text,
+          text: picked.text,
+          provider: '',
+          fallback: false,
+          outcome: 'bypassed',
+        });
+      }
+      return;
+    }
+
     handleSearchIntent(event);
   }
 

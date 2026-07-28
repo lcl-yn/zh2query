@@ -8,10 +8,36 @@ importScripts(
 
 const TRANSLATE_TIMEOUT_MS = 3000;
 const TEST_TIMEOUT_MS = 5000;
+const LAST_TRANSLATE_KEY = 'lastTranslate';
 
 function storageGet(area, defaults) {
   return new Promise((resolve) => {
     chrome.storage[area].get(defaults, resolve);
+  });
+}
+
+function storageSet(area, values) {
+  return new Promise((resolve) => {
+    chrome.storage[area].set(values, resolve);
+  });
+}
+
+function clip(text, max) {
+  const s = String(text || '');
+  if (s.length <= max) return s;
+  return s.slice(0, max) + '…';
+}
+
+async function saveLastTranslate(entry) {
+  await storageSet('local', {
+    [LAST_TRANSLATE_KEY]: {
+      at: Date.now(),
+      q: clip(entry.q, 80),
+      text: clip(entry.text, 80),
+      provider: entry.provider || '',
+      fallback: !!entry.fallback,
+      outcome: entry.outcome || 'ok',
+    },
   });
 }
 
@@ -63,6 +89,9 @@ async function translateBaidu(text, tl, appId, secret, timeoutMs) {
   }
 }
 
+/**
+ * @returns {Promise<{ text: string, provider: string, fallback: boolean }>}
+ */
 async function translateRouter(text, tl) {
   const sync = await storageGet('sync', { translateProvider: 'google_gtx' });
   const local = await storageGet('local', {
@@ -75,18 +104,35 @@ async function translateRouter(text, tl) {
 
   if (canUseBaiduProvider(provider, appId, secret)) {
     try {
-      return await translateBaidu(
+      const textOut = await translateBaidu(
         text,
         tl,
         appId,
         secret,
         TRANSLATE_TIMEOUT_MS
       );
+      return {
+        text: textOut,
+        provider: PROVIDER_BAIDU,
+        fallback: false,
+      };
     } catch (_err) {
       /* silent fallback to Google; never log secrets */
+      const textOut = await translateGoogleGtx(text, tl);
+      return {
+        text: textOut,
+        provider: PROVIDER_GOOGLE_GTX,
+        fallback: true,
+      };
     }
   }
-  return translateGoogleGtx(text, tl);
+
+  const textOut = await translateGoogleGtx(text, tl);
+  return {
+    text: textOut,
+    provider: PROVIDER_GOOGLE_GTX,
+    fallback: false,
+  };
 }
 
 function ensureSitesMigrated() {
@@ -112,14 +158,51 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || !message.type) return;
 
   if (message.type === 'TRANSLATE') {
-    translateRouter(String(message.text || ''), message.tl)
-      .then((translated) => sendResponse({ ok: true, text: translated }))
-      .catch((err) =>
+    const q = String(message.text || '');
+    translateRouter(q, message.tl)
+      .then(async (result) => {
+        await saveLastTranslate({
+          q,
+          text: result.text,
+          provider: result.provider,
+          fallback: result.fallback,
+          outcome: result.fallback ? 'fallback' : 'ok',
+        });
+        sendResponse({
+          ok: true,
+          text: result.text,
+          provider: result.provider,
+          fallback: result.fallback,
+        });
+      })
+      .catch(async (err) => {
+        const error =
+          err && err.message ? err.message : 'translate failed';
+        await saveLastTranslate({
+          q,
+          text: '',
+          provider: '',
+          fallback: false,
+          outcome: 'failed',
+        });
         sendResponse({
           ok: false,
-          error: err && err.message ? err.message : 'translate failed',
-        })
-      );
+          error,
+        });
+      });
+    return true;
+  }
+
+  if (message.type === 'RECORD_TRANSLATE_STATUS') {
+    saveLastTranslate({
+      q: message.q || '',
+      text: message.text || '',
+      provider: message.provider || '',
+      fallback: !!message.fallback,
+      outcome: message.outcome || 'ok',
+    })
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
     return true;
   }
 
