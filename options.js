@@ -49,19 +49,18 @@ function renderList() {
     const li = document.createElement('li');
 
     const enableLabel = document.createElement('label');
-    enableLabel.title = '启用本站翻译';
-    enableLabel.style.cssText =
-      'display:flex;align-items:center;gap:4px;font-size:12px;color:#5f6368;cursor:pointer;flex-shrink:0;';
+    enableLabel.className = 'site-enable';
+    enableLabel.title = '关闭后本站保留在名单中，但不自动翻译';
     const enableCb = document.createElement('input');
     enableCb.type = 'checkbox';
     enableCb.checked = site.enabled !== false;
-    enableCb.setAttribute('aria-label', site.host + ' 启用翻译');
+    enableCb.setAttribute('aria-label', site.host + ' 本站翻译');
     enableCb.addEventListener('change', async () => {
       site.enabled = enableCb.checked;
       await chrome.storage.sync.set({ sites });
     });
     const enableText = document.createElement('span');
-    enableText.textContent = '启用';
+    enableText.textContent = '本站翻译';
     enableLabel.appendChild(enableCb);
     enableLabel.appendChild(enableText);
 

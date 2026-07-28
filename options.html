@@ -92,6 +92,50 @@
         min-width: 0;
         word-break: break-all;
       }
+      li .site-enable {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: #f1f3f4;
+        font-size: 12px;
+        color: #3c4043;
+        cursor: pointer;
+        user-select: none;
+      }
+      li .site-enable input {
+        margin: 0;
+        width: 14px;
+        height: 14px;
+      }
+      .site-list-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 0 6px;
+        font-size: 12px;
+        color: #80868b;
+        border-bottom: 1px solid #e8eaed;
+        margin-top: 8px;
+      }
+      .site-list-head .col-enable {
+        width: 88px;
+        flex-shrink: 0;
+      }
+      .site-list-head .col-host {
+        flex: 1;
+      }
+      .site-list-head .col-tl {
+        width: 96px;
+        flex-shrink: 0;
+      }
+      .site-list-head .col-action {
+        width: 52px;
+        flex-shrink: 0;
+        text-align: right;
+      }
       .msg {
         font-size: 12px;
         color: #d93025;
@@ -233,6 +277,9 @@
     <p class="msg" id="providerMsg"></p>
 
     <h2>网站名单</h2>
+    <p class="lead" style="margin-bottom: 12px">
+      列表每一行左侧的「本站翻译」开关：取消勾选后，该域名仍保留在名单中，但搜索时不再自动翻译。
+    </p>
     <p class="msg" id="msg"></p>
     <div class="row">
       <input
@@ -244,10 +291,15 @@
       <select id="addTl" aria-label="翻译类型"></select>
       <button type="button" id="addBtn">添加</button>
     </div>
+    <div class="site-list-head" aria-hidden="true">
+      <span class="col-enable">本站翻译</span>
+      <span class="col-host">域名</span>
+      <span class="col-tl">目标语言</span>
+      <span class="col-action">操作</span>
+    </div>
     <ul id="siteList"></ul>
     <p class="hint">
-      安装时已包含常见 Google 域名（默认中译英）。每站可勾选「启用」关闭翻译而不删域名。
-      搜索时按住 Alt+回车可跳过翻译。修改后请刷新目标网页再试。
+      安装时已包含常见 Google 域名（默认中译英）。搜索时按住 Alt+回车可临时跳过翻译。修改后请刷新目标网页再试。
     </p>
     <script src="shared/translate-providers.js"></script>
     <script src="shared/sites.js"></script>
