@@ -7,7 +7,7 @@
       body {
         font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
         margin: 24px;
-        max-width: 640px;
+        max-width: 720px;
         color: #202124;
       }
       h1 {
@@ -104,6 +104,76 @@
         color: #5f6368;
         line-height: 1.45;
       }
+      .provider-card {
+        display: flex;
+        gap: 16px;
+        align-items: stretch;
+        border: 1px solid #dadce0;
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+        background: #fff;
+      }
+      .provider-card.is-active {
+        border-color: #1a73e8;
+        background: #f8fbff;
+      }
+      .provider-main {
+        flex: 1;
+        min-width: 0;
+      }
+      .provider-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        margin: 0 0 10px;
+      }
+      .badge-active {
+        display: none;
+        font-size: 11px;
+        font-weight: 500;
+        color: #1a73e8;
+        background: #e8f0fe;
+        border-radius: 999px;
+        padding: 2px 8px;
+      }
+      .provider-card.is-active .badge-active {
+        display: inline-block;
+      }
+      .provider-hint {
+        font-size: 12px;
+        color: #5f6368;
+        margin: 0;
+      }
+      .field-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .field-row label {
+        width: 52px;
+        flex-shrink: 0;
+        font-size: 13px;
+        color: #5f6368;
+      }
+      .field-row input {
+        flex: 1;
+        min-width: 0;
+      }
+      .provider-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        justify-content: flex-start;
+        min-width: 108px;
+      }
+      .provider-actions button {
+        width: 100%;
+        white-space: nowrap;
+      }
     </style>
   </head>
   <body>
@@ -126,36 +196,38 @@
       >
       申请 APP ID 与密钥；密钥仅保存在本机。若控制台绑定了 IP 白名单，请加入本机出口 IP。
     </p>
-    <div class="row">
-      <label for="providerSelect">默认翻译 API</label>
-      <select id="providerSelect" aria-label="默认翻译 API">
-        <option value="google_gtx">Google 免费接口</option>
-        <option value="baidu">百度翻译</option>
-      </select>
-      <button type="button" id="saveProviderBtn">保存默认 API</button>
+    <div class="provider-card" id="googleCard">
+      <div class="provider-main">
+        <div class="provider-title">
+          Google 免费接口
+          <span class="badge-active" id="googleActiveBadge">使用中</span>
+        </div>
+        <p class="provider-hint">无需填写凭证，开箱即用。</p>
+      </div>
+      <div class="provider-actions">
+        <button type="button" id="setGoogleDefaultBtn">设为默认</button>
+      </div>
     </div>
-    <div id="baiduFields">
-      <div class="row">
-        <input
-          type="text"
-          id="baiduAppId"
-          placeholder="百度 APP ID"
-          autocomplete="off"
-        />
+
+    <div class="provider-card" id="baiduCard">
+      <div class="provider-main">
+        <div class="provider-title">
+          百度翻译
+          <span class="badge-active" id="baiduActiveBadge">使用中</span>
+        </div>
+        <div class="field-row">
+          <label for="baiduAppId">APP ID</label>
+          <input type="text" id="baiduAppId" placeholder="百度 APP ID" autocomplete="off" />
+        </div>
+        <div class="field-row">
+          <label for="baiduSecret">密钥</label>
+          <input type="password" id="baiduSecret" placeholder="百度密钥" autocomplete="off" />
+        </div>
       </div>
-      <div class="row">
-        <input
-          type="password"
-          id="baiduSecret"
-          placeholder="百度密钥"
-          autocomplete="off"
-        />
-      </div>
-      <div class="row">
+      <div class="provider-actions">
         <button type="button" id="saveBaiduBtn">保存凭证</button>
-        <button type="button" id="testBaiduBtn" class="secondary">
-          Test 连通性
-        </button>
+        <button type="button" id="setBaiduDefaultBtn">设为默认</button>
+        <button type="button" id="testBaiduBtn" class="secondary">测试连通性</button>
       </div>
     </div>
     <p class="msg" id="providerMsg"></p>
