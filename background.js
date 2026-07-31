@@ -173,7 +173,7 @@ async function getBingSession() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
     try {
-      const res = await fetch('https://www.bing.com/translator', {
+      const res = await fetch('https://cn.bing.com/translator', {
         signal: controller.signal,
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -199,7 +199,7 @@ async function translateBingWeb(text, tl) {
     const sess = await getBingSession();
     const to = microsoftLangCode(normalizeTl(tl));
     const url =
-      'https://www.bing.com/ttranslatev3?isVertical=1&IG=' +
+      'https://cn.bing.com/ttranslatev3?isVertical=1&IG=' +
       encodeURIComponent(sess.IG) +
       '&IID=translator.5026';
     const body = new URLSearchParams({

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "中文搜索翻译",
   "version": "1.4.0",
-  "description": "在指定网站将中文搜索词静默译成目标语言再搜索；可切换 Google/百度、每站开关与 Alt 绕过。",
+  "description": "在指定网站将中文搜索词静默译成目标语言再搜索；可切换 Google/百度/微软/必应、每站开关与 Alt 绕过。",
   "permissions": ["storage"],
   "host_permissions": [
     "*://*/*",
@@ -10,7 +10,8 @@
     "https://fanyi-api.baidu.com/*",
     "https://edge.microsoft.com/*",
     "https://api-edge.cognitive.microsofttranslator.com/*",
-    "https://www.bing.com/*"
+    "https://www.bing.com/*",
+    "https://cn.bing.com/*"
   ],
   "background": {
     "service_worker": "background.js"
