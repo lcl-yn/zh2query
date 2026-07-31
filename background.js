@@ -89,6 +89,173 @@ async function translateBaidu(text, tl, appId, secret, timeoutMs) {
   }
 }
 
+let microsoftTokenCache = { token: '', expMs: 0 };
+let microsoftTokenInflight = null;
+let bingSessionCache = { IG: '', key: '', token: '', expMs: 0 };
+let bingSessionInflight = null;
+
+function decodeJwtExpMs(token) {
+  try {
+    const part = String(token).split('.')[1];
+    if (!part) return 0;
+    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof json.exp === 'number' ? json.exp * 1000 : 0;
+  } catch (_e) {
+    return 0;
+  }
+}
+
+async function getMicrosoftEdgeToken() {
+  const now = Date.now();
+  if (microsoftTokenCache.token && microsoftTokenCache.expMs > now + 60000) {
+    return microsoftTokenCache.token;
+  }
+  if (microsoftTokenInflight) return microsoftTokenInflight;
+  microsoftTokenInflight = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
+    try {
+      const res = await fetch('https://edge.microsoft.com/translate/auth', {
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const token = (await res.text()).trim();
+      if (!token) throw new Error('Empty microsoft auth');
+      microsoftTokenCache = {
+        token,
+        expMs: decodeJwtExpMs(token) || now + 8 * 60 * 1000,
+      };
+      return token;
+    } finally {
+      clearTimeout(timer);
+      microsoftTokenInflight = null;
+    }
+  })();
+  return microsoftTokenInflight;
+}
+
+async function translateMicrosoftEdge(text, tl) {
+  const token = await getMicrosoftEdgeToken();
+  const to = microsoftLangCode(normalizeTl(tl));
+  const url =
+    'https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&from=zh-Hans&to=' +
+    encodeURIComponent(to);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + token,
+      },
+      body: JSON.stringify([{ Text: text }]),
+      signal: controller.signal,
+    });
+    if (res.status === 401) {
+      microsoftTokenCache = { token: '', expMs: 0 };
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    return parseMicrosoftTranslateResponse(data);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function getBingSession() {
+  const now = Date.now();
+  if (bingSessionCache.token && bingSessionCache.expMs > now + 30000) {
+    return bingSessionCache;
+  }
+  if (bingSessionInflight) return bingSessionInflight;
+  bingSessionInflight = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
+    try {
+      const res = await fetch('https://www.bing.com/translator', {
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const html = await res.text();
+      const sess = parseBingSessionHtml(html);
+      bingSessionCache = {
+        IG: sess.IG,
+        key: String(sess.key),
+        token: sess.token,
+        expMs: now + (sess.expirationInterval || 3600000),
+      };
+      return bingSessionCache;
+    } finally {
+      clearTimeout(timer);
+      bingSessionInflight = null;
+    }
+  })();
+  return bingSessionInflight;
+}
+
+async function translateBingWeb(text, tl) {
+  const runOnce = async () => {
+    const sess = await getBingSession();
+    const to = microsoftLangCode(normalizeTl(tl));
+    const url =
+      'https://www.bing.com/ttranslatev3?isVertical=1&IG=' +
+      encodeURIComponent(sess.IG) +
+      '&IID=translator.5026';
+    const body = new URLSearchParams({
+      fromLang: 'zh-Hans',
+      to,
+      text,
+      token: sess.token,
+      key: sess.key,
+    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: body.toString(),
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      return parseBingTranslateResponse(data);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  try {
+    return await runOnce();
+  } catch (_err) {
+    bingSessionCache = { IG: '', key: '', token: '', expMs: 0 };
+    return await runOnce();
+  }
+}
+
+async function invokeProvider(providerId, text, tl, creds) {
+  const id = normalizeProvider(providerId);
+  if (id === PROVIDER_BAIDU) {
+    return translateBaidu(
+      text,
+      tl,
+      creds.appId,
+      creds.secret,
+      TRANSLATE_TIMEOUT_MS
+    );
+  }
+  if (id === PROVIDER_MICROSOFT_EDGE) {
+    return translateMicrosoftEdge(text, tl);
+  }
+  if (id === PROVIDER_BING_WEB) {
+    return translateBingWeb(text, tl);
+  }
+  return translateGoogleGtx(text, tl);
+}
+
 /**
  * @returns {Promise<{ text: string, provider: string, fallback: boolean }>}
  */
@@ -98,41 +265,29 @@ async function translateRouter(text, tl) {
     baiduAppId: '',
     baiduSecret: '',
   });
-  const provider = normalizeProvider(sync.translateProvider);
+  const primary = normalizeProvider(sync.translateProvider);
   const appId = String(local.baiduAppId || '').trim();
   const secret = String(local.baiduSecret || '').trim();
+  const creds = { appId, secret };
+  const chain = buildAttemptChain(primary, {
+    baiduCredentialsOk: hasBaiduCredentials(appId, secret),
+  });
 
-  if (canUseBaiduProvider(provider, appId, secret)) {
+  let lastError = null;
+  for (let i = 0; i < chain.length; i++) {
+    const id = chain[i];
     try {
-      const textOut = await translateBaidu(
-        text,
-        tl,
-        appId,
-        secret,
-        TRANSLATE_TIMEOUT_MS
-      );
+      const textOut = await invokeProvider(id, text, tl, creds);
       return {
         text: textOut,
-        provider: PROVIDER_BAIDU,
-        fallback: false,
+        provider: id,
+        fallback: i > 0,
       };
-    } catch (_err) {
-      /* silent fallback to Google; never log secrets */
-      const textOut = await translateGoogleGtx(text, tl);
-      return {
-        text: textOut,
-        provider: PROVIDER_GOOGLE_GTX,
-        fallback: true,
-      };
+    } catch (err) {
+      lastError = err;
     }
   }
-
-  const textOut = await translateGoogleGtx(text, tl);
-  return {
-    text: textOut,
-    provider: PROVIDER_GOOGLE_GTX,
-    fallback: false,
-  };
+  throw lastError || new Error('translate failed');
 }
 
 function ensureSitesMigrated() {
@@ -208,32 +363,48 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message.type === 'TEST_TRANSLATE_PROVIDER') {
     (async () => {
+      const provider = normalizeProvider(message.provider);
       const local = await storageGet('local', {
         baiduAppId: '',
         baiduSecret: '',
       });
       const appId = String(local.baiduAppId || '').trim();
       const secret = String(local.baiduSecret || '').trim();
-      if (!hasBaiduCredentials(appId, secret)) {
-        sendResponse({
-          ok: false,
-          error: '请先填写并保存百度 APP ID 和密钥',
-        });
-        return;
-      }
       try {
-        const text = await translateBaidu(
-          '测试',
-          'en',
-          appId,
-          secret,
-          TEST_TIMEOUT_MS
-        );
+        if (provider === PROVIDER_BAIDU) {
+          if (!hasBaiduCredentials(appId, secret)) {
+            sendResponse({
+              ok: false,
+              error: '请先填写并保存百度 APP ID 和密钥',
+            });
+            return;
+          }
+          const text = await translateBaidu(
+            '你好',
+            'en',
+            appId,
+            secret,
+            TEST_TIMEOUT_MS
+          );
+          sendResponse({ ok: true, text });
+          return;
+        }
+        if (provider === PROVIDER_MICROSOFT_EDGE) {
+          const text = await translateMicrosoftEdge('你好', 'en');
+          sendResponse({ ok: true, text });
+          return;
+        }
+        if (provider === PROVIDER_BING_WEB) {
+          const text = await translateBingWeb('你好', 'en');
+          sendResponse({ ok: true, text });
+          return;
+        }
+        const text = await translateGoogleGtx('你好', 'en');
         sendResponse({ ok: true, text });
       } catch (err) {
         sendResponse({
           ok: false,
-          error: err && err.message ? err.message : 'baidu test failed',
+          error: err && err.message ? err.message : 'test failed',
         });
       }
     })();
