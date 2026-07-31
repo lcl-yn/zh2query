@@ -149,6 +149,19 @@
     return h === 'google.com' || h.endsWith('.google.com') || /(^|\.)google\.[a-z.]+$/.test(h);
   }
 
+  function continueFocusedSubmit(input, text) {
+    if (!input || !document.contains(input)) return;
+    setInputValue(input, text);
+    const form = input.closest('form');
+    if (form) {
+      if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
+    }
+  }
+
   function continueSearch(input, text) {
     if (input && document.contains(input)) {
       setInputValue(input, text);
@@ -256,9 +269,9 @@
           translated && translated.trim() && translated.trim() !== original
             ? translated.trim()
             : original;
-        continueSearch(input, next);
+        continueFocusedSubmit(input, next);
       } catch {
-        continueSearch(input, original);
+        continueFocusedSubmit(input, original);
       } finally {
         setTimeout(() => {
           translating = false;
