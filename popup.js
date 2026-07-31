@@ -5,8 +5,14 @@ const openOptions = document.getElementById('openOptions');
 
 function providerLabel(provider, fallback) {
   if (provider === 'baidu') return '百度翻译';
+  if (provider === 'microsoft_edge') {
+    return fallback ? '微软（降级）' : '微软免费接口';
+  }
+  if (provider === 'bing_web') {
+    return fallback ? '必应（降级）' : '必应免费接口';
+  }
   if (provider === 'google_gtx') {
-    return fallback ? 'Google（百度失败后降级）' : 'Google 免费接口';
+    return fallback ? 'Google（降级）' : 'Google 免费接口';
   }
   return '';
 }

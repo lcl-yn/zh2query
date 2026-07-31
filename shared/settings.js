@@ -24,16 +24,26 @@ async function setSites(sites) {
   await chrome.storage.sync.set({ [SITES_KEY]: Array.isArray(sites) ? sites : [] });
 }
 
+const VALID_TRANSLATE_PROVIDERS = [
+  'google_gtx',
+  'microsoft_edge',
+  'bing_web',
+  'baidu',
+];
+
+function normalizeTranslateProvider(v) {
+  return VALID_TRANSLATE_PROVIDERS.indexOf(v) >= 0 ? v : 'google_gtx';
+}
+
 async function getTranslateProvider() {
   const result = await chrome.storage.sync.get({
     [TRANSLATE_PROVIDER_KEY]: 'google_gtx',
   });
-  const v = result[TRANSLATE_PROVIDER_KEY];
-  return v === 'baidu' ? 'baidu' : 'google_gtx';
+  return normalizeTranslateProvider(result[TRANSLATE_PROVIDER_KEY]);
 }
 
 async function setTranslateProvider(provider) {
-  const v = provider === 'baidu' ? 'baidu' : 'google_gtx';
+  const v = normalizeTranslateProvider(provider);
   await chrome.storage.sync.set({ [TRANSLATE_PROVIDER_KEY]: v });
 }
 
@@ -68,6 +78,7 @@ if (typeof module !== 'undefined' && module.exports) {
     setSites,
     getTranslateProvider,
     setTranslateProvider,
+    normalizeTranslateProvider,
     getBaiduCredentials,
     setBaiduCredentials,
   };
