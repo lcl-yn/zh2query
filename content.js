@@ -12,6 +12,8 @@
       : [];
   let siteAllowed = false;
   let targetTl = 'en';
+  let globalInputTranslate = false;
+  let globalInputTl = 'en';
 
   function applySites(raw) {
     if (typeof migrateSites === 'function') {
@@ -34,11 +36,30 @@
 
   applySites(sites);
 
+  function resolveMode() {
+    if (enabled && siteAllowed) return 'site';
+    if (globalInputTranslate) return 'global';
+    return 'none';
+  }
+
   try {
-    chrome.storage.sync.get({ enabled: true, sites: null }, (result) => {
-      enabled = result.enabled !== false;
-      applySites(result.sites);
-    });
+    chrome.storage.sync.get(
+      {
+        enabled: true,
+        sites: null,
+        globalInputTranslate: false,
+        globalInputTl: 'en',
+      },
+      (result) => {
+        enabled = result.enabled !== false;
+        applySites(result.sites);
+        globalInputTranslate = result.globalInputTranslate === true;
+        globalInputTl =
+          typeof normalizeTl === 'function'
+            ? normalizeTl(result.globalInputTl)
+            : result.globalInputTl || 'en';
+      }
+    );
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'sync') return;
       if (changes.enabled) {
@@ -46,6 +67,15 @@
       }
       if (changes.sites) {
         applySites(changes.sites.newValue);
+      }
+      if (changes.globalInputTranslate) {
+        globalInputTranslate = changes.globalInputTranslate.newValue === true;
+      }
+      if (changes.globalInputTl) {
+        globalInputTl =
+          typeof normalizeTl === 'function'
+            ? normalizeTl(changes.globalInputTl.newValue)
+            : changes.globalInputTl.newValue || 'en';
       }
     });
   } catch {
@@ -159,11 +189,12 @@
     }
   }
 
-  function requestTranslate(text) {
+  function requestTranslate(text, tl) {
+    const useTl = tl || targetTl;
     return new Promise((resolve) => {
       try {
         chrome.runtime.sendMessage(
-          { type: 'TRANSLATE', text, tl: targetTl },
+          { type: 'TRANSLATE', text, tl: useTl },
           (response) => {
             if (chrome.runtime.lastError) {
               resolve(null);
@@ -189,6 +220,51 @@
     const text = (input.value || '').trim();
     if (!text) return null;
     return { input, text };
+  }
+
+  function pickFocusedInput(event) {
+    const t =
+      (event && event.target && isEditableField(event.target) && event.target) ||
+      (document.activeElement && isEditableField(document.activeElement)
+        ? document.activeElement
+        : null);
+    if (!t) return null;
+    const text = (t.value || '').trim();
+    if (!text || !hasChinese(text)) return null;
+    return { input: t, text };
+  }
+
+  function handleGlobalInputIntent(event) {
+    if (translating || !globalInputTranslate) return;
+    const picked = pickFocusedInput(event);
+    if (!picked) return;
+
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (typeof event.stopImmediatePropagation === 'function') {
+        event.stopImmediatePropagation();
+      }
+    }
+
+    const { input, text: original } = picked;
+    translating = true;
+    (async () => {
+      try {
+        const translated = await requestTranslate(original, globalInputTl);
+        const next =
+          translated && translated.trim() && translated.trim() !== original
+            ? translated.trim()
+            : original;
+        continueSearch(input, next);
+      } catch {
+        continueSearch(input, original);
+      } finally {
+        setTimeout(() => {
+          translating = false;
+        }, 1500);
+      }
+    })();
   }
 
   function handleSearchIntent(event) {
@@ -242,26 +318,48 @@
 
   function onKeyDown(event) {
     if (event.key !== 'Enter' || event.isComposing || event.repeat) return;
-    if (!siteAllowed || !enabled) return;
-    const t = event.target;
-    if (!isEditableField(t) && !findSearchInput(t)) return;
 
-    // Alt+Enter：跳过翻译，用原文搜索
-    if (event.altKey) {
-      const picked = pickQuery(event);
-      if (picked && hasChinese(picked.text)) {
-        recordStatus({
-          q: picked.text,
-          text: picked.text,
-          provider: '',
-          fallback: false,
-          outcome: 'bypassed',
-        });
+    const mode = resolveMode();
+    if (mode === 'none') return;
+
+    if (mode === 'site') {
+      const t = event.target;
+      if (!isEditableField(t) && !findSearchInput(t)) return;
+
+      if (event.altKey) {
+        const picked = pickQuery(event);
+        if (picked && hasChinese(picked.text)) {
+          recordStatus({
+            q: picked.text,
+            text: picked.text,
+            provider: '',
+            fallback: false,
+            outcome: 'bypassed',
+          });
+        }
+        return;
       }
+
+      handleSearchIntent(event);
       return;
     }
 
-    handleSearchIntent(event);
+    // mode === 'global'
+    const picked = pickFocusedInput(event);
+    if (!picked) return;
+
+    if (event.altKey) {
+      recordStatus({
+        q: picked.text,
+        text: picked.text,
+        provider: '',
+        fallback: false,
+        outcome: 'bypassed',
+      });
+      return;
+    }
+
+    handleGlobalInputIntent(event);
   }
 
   function onSubmit(event) {
