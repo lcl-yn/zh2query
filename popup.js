@@ -2,6 +2,33 @@ const checkbox = document.getElementById('enabled');
 const showLastEl = document.getElementById('showLastTranslate');
 const lastStatusEl = document.getElementById('lastStatus');
 const openOptions = document.getElementById('openOptions');
+const globalInputEl = document.getElementById('globalInputTranslate');
+const globalTlEl = document.getElementById('globalInputTl');
+
+function fillGlobalTlOptions() {
+  const langs =
+    typeof TARGET_LANGS !== 'undefined'
+      ? TARGET_LANGS
+      : [
+          { code: 'en', label: '中译英' },
+          { code: 'ja', label: '中译日' },
+          { code: 'ko', label: '中译韩' },
+          { code: 'fr', label: '中译法' },
+          { code: 'de', label: '中译德' },
+          { code: 'es', label: '中译西' },
+        ];
+  globalTlEl.innerHTML = '';
+  langs.forEach((lang) => {
+    const opt = document.createElement('option');
+    opt.value = lang.code;
+    opt.textContent = lang.label;
+    globalTlEl.appendChild(opt);
+  });
+}
+
+function syncGlobalTlEnabled() {
+  globalTlEl.disabled = !globalInputEl.checked;
+}
 
 function providerLabel(provider, fallback) {
   if (provider === 'baidu') return '百度翻译';
@@ -77,12 +104,25 @@ function escapeHtml(s) {
 }
 
 async function load() {
+  fillGlobalTlOptions();
   const [syncResult, localResult] = await Promise.all([
-    chrome.storage.sync.get({ enabled: true, showLastTranslate: true }),
+    chrome.storage.sync.get({
+      enabled: true,
+      showLastTranslate: true,
+      globalInputTranslate: false,
+      globalInputTl: 'en',
+    }),
     chrome.storage.local.get({ lastTranslate: null }),
   ]);
   checkbox.checked = syncResult.enabled !== false;
   showLastEl.checked = syncResult.showLastTranslate !== false;
+  globalInputEl.checked = syncResult.globalInputTranslate === true;
+  const tl =
+    typeof normalizeTl === 'function'
+      ? normalizeTl(syncResult.globalInputTl)
+      : syncResult.globalInputTl || 'en';
+  globalTlEl.value = tl;
+  syncGlobalTlEnabled();
   renderLastStatus(localResult.lastTranslate, showLastEl.checked);
 }
 
@@ -94,6 +134,21 @@ showLastEl.addEventListener('change', async () => {
   await chrome.storage.sync.set({ showLastTranslate: showLastEl.checked });
   const localResult = await chrome.storage.local.get({ lastTranslate: null });
   renderLastStatus(localResult.lastTranslate, showLastEl.checked);
+});
+
+globalInputEl.addEventListener('change', async () => {
+  syncGlobalTlEnabled();
+  await chrome.storage.sync.set({
+    globalInputTranslate: globalInputEl.checked,
+  });
+});
+
+globalTlEl.addEventListener('change', async () => {
+  const tl =
+    typeof normalizeTl === 'function'
+      ? normalizeTl(globalTlEl.value)
+      : globalTlEl.value;
+  await chrome.storage.sync.set({ globalInputTl: tl });
 });
 
 openOptions.addEventListener('click', (e) => {

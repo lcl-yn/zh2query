@@ -7,7 +7,7 @@
       body {
         font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
         margin: 12px 14px;
-        width: 300px;
+        width: 320px;
         color: #202124;
       }
       h1 {
@@ -71,6 +71,23 @@
         font-size: 11px;
         color: #80868b;
       }
+      .row-global {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .row-global label {
+        margin-top: 0;
+        flex: 1;
+        min-width: 0;
+      }
+      .row-global select {
+        font-size: 12px;
+        max-width: 96px;
+        flex-shrink: 0;
+      }
     </style>
   </head>
   <body>
@@ -83,15 +100,24 @@
       <input type="checkbox" id="showLastTranslate" />
       <span>显示最近翻译状态</span>
     </label>
+    <div class="row-global">
+      <label>
+        <input type="checkbox" id="globalInputTranslate" />
+        <span>全局输入框翻译</span>
+      </label>
+      <select id="globalInputTl" disabled aria-label="全局翻译目标语言"></select>
+    </div>
     <p>
-      开启后，在名单网站搜索含中文的词会先按该站配置译成目标语言再搜索。按住
-      <kbd>Alt</kbd>+回车可跳过翻译。
+      开启「中文搜索自动翻译」后，在名单网站搜索含中文的词会先按该站配置译成目标语言再搜索。
+      开启「全局输入框翻译」后，在站点翻译未生效的页面，对当前输入框按回车会译成所选语言再提交。
+      按住 <kbd>Alt</kbd>+回车可跳过翻译。
     </p>
     <div class="status muted" id="lastStatus">最近尚无翻译记录</div>
     <p class="hint-keys">可在选项页为单个网站关闭翻译。</p>
     <div class="links">
       <a href="#" id="openOptions">管理网站与翻译服务…</a>
     </div>
+    <script src="shared/sites.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
