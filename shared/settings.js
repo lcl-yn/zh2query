@@ -65,6 +65,55 @@ async function setBaiduCredentials(appId, secret) {
   });
 }
 
+const GLOBAL_INPUT_TRANSLATE_KEY = 'globalInputTranslate';
+const GLOBAL_INPUT_TL_KEY = 'globalInputTl';
+const GLOBAL_INPUT_TLS = ['en', 'ja', 'ko', 'fr', 'de', 'es'];
+
+function normalizeGlobalInputTl(v) {
+  const code = String(v || '').toLowerCase();
+  return GLOBAL_INPUT_TLS.indexOf(code) >= 0 ? code : 'en';
+}
+
+async function getGlobalInputTranslate() {
+  const result = await chrome.storage.sync.get({
+    [GLOBAL_INPUT_TRANSLATE_KEY]: false,
+  });
+  return result[GLOBAL_INPUT_TRANSLATE_KEY] === true;
+}
+
+async function setGlobalInputTranslate(value) {
+  await chrome.storage.sync.set({
+    [GLOBAL_INPUT_TRANSLATE_KEY]: Boolean(value),
+  });
+}
+
+async function getGlobalInputTl() {
+  const result = await chrome.storage.sync.get({
+    [GLOBAL_INPUT_TL_KEY]: 'en',
+  });
+  return normalizeGlobalInputTl(result[GLOBAL_INPUT_TL_KEY]);
+}
+
+async function setGlobalInputTl(tl) {
+  await chrome.storage.sync.set({
+    [GLOBAL_INPUT_TL_KEY]: normalizeGlobalInputTl(tl),
+  });
+}
+
+/**
+ * 决定本次输入翻译走站点路径、全局路径或都不拦截。
+ * @param {{ enabled: boolean, siteAllowed: boolean, globalInputTranslate: boolean }} opts
+ * @returns {'site'|'global'|'none'}
+ */
+function resolveInputTranslateMode(opts) {
+  const enabled = !!(opts && opts.enabled);
+  const siteAllowed = !!(opts && opts.siteAllowed);
+  const globalOn = !!(opts && opts.globalInputTranslate);
+  if (enabled && siteAllowed) return 'site';
+  if (globalOn) return 'global';
+  return 'none';
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     SETTINGS_KEY,
@@ -81,5 +130,13 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeTranslateProvider,
     getBaiduCredentials,
     setBaiduCredentials,
+    GLOBAL_INPUT_TRANSLATE_KEY,
+    GLOBAL_INPUT_TL_KEY,
+    normalizeGlobalInputTl,
+    getGlobalInputTranslate,
+    setGlobalInputTranslate,
+    getGlobalInputTl,
+    setGlobalInputTl,
+    resolveInputTranslateMode,
   };
 }
