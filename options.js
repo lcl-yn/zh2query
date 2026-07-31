@@ -5,13 +5,20 @@ const addBtn = document.getElementById('addBtn');
 const siteList = document.getElementById('siteList');
 const msgEl = document.getElementById('msg');
 const googleCard = document.getElementById('googleCard');
+const microsoftCard = document.getElementById('microsoftCard');
+const bingCard = document.getElementById('bingCard');
 const baiduCard = document.getElementById('baiduCard');
 const setGoogleDefaultBtn = document.getElementById('setGoogleDefaultBtn');
+const setMicrosoftDefaultBtn = document.getElementById('setMicrosoftDefaultBtn');
+const setBingDefaultBtn = document.getElementById('setBingDefaultBtn');
 const setBaiduDefaultBtn = document.getElementById('setBaiduDefaultBtn');
+const testGoogleBtn = document.getElementById('testGoogleBtn');
+const testMicrosoftBtn = document.getElementById('testMicrosoftBtn');
+const testBingBtn = document.getElementById('testBingBtn');
+const testBaiduBtn = document.getElementById('testBaiduBtn');
 const baiduAppIdEl = document.getElementById('baiduAppId');
 const baiduSecretEl = document.getElementById('baiduSecret');
 const saveBaiduBtn = document.getElementById('saveBaiduBtn');
-const testBaiduBtn = document.getElementById('testBaiduBtn');
 const providerMsg = document.getElementById('providerMsg');
 
 let currentProvider = PROVIDER_GOOGLE_GTX;
@@ -29,7 +36,61 @@ function showProviderMsg(text, isError) {
 function updateProviderActiveUi(provider) {
   currentProvider = normalizeProvider(provider);
   googleCard.classList.toggle('is-active', currentProvider === PROVIDER_GOOGLE_GTX);
+  microsoftCard.classList.toggle(
+    'is-active',
+    currentProvider === PROVIDER_MICROSOFT_EDGE
+  );
+  bingCard.classList.toggle('is-active', currentProvider === PROVIDER_BING_WEB);
   baiduCard.classList.toggle('is-active', currentProvider === PROVIDER_BAIDU);
+}
+
+async function setDefaultProvider(providerId, successLabel) {
+  const id = normalizeProvider(providerId);
+  if (id === PROVIDER_BAIDU) {
+    const appId = String(baiduAppIdEl.value || '').trim();
+    const secret = String(baiduSecretEl.value || '').trim();
+    if (!hasBaiduCredentials(appId, secret)) {
+      showProviderMsg('请先填写百度 APP ID 和密钥', true);
+      return;
+    }
+    await chrome.storage.local.set({ baiduAppId: appId, baiduSecret: secret });
+  }
+  await chrome.storage.sync.set({ translateProvider: id });
+  updateProviderActiveUi(id);
+  showProviderMsg('已设为默认：' + successLabel, false);
+}
+
+function testProvider(providerId) {
+  showProviderMsg('测试中…', false);
+  const run = () => {
+    chrome.runtime.sendMessage(
+      { type: 'TEST_TRANSLATE_PROVIDER', provider: providerId },
+      (res) => {
+        if (chrome.runtime.lastError) {
+          showProviderMsg(chrome.runtime.lastError.message, true);
+          return;
+        }
+        if (res && res.ok) {
+          showProviderMsg('OK：' + res.text, false);
+        } else {
+          showProviderMsg((res && res.error) || '测试失败', true);
+        }
+      }
+    );
+  };
+  if (providerId === PROVIDER_BAIDU) {
+    const appId = String(baiduAppIdEl.value || '').trim();
+    const secret = String(baiduSecretEl.value || '').trim();
+    if (!hasBaiduCredentials(appId, secret)) {
+      showProviderMsg('请先填写百度 APP ID 和密钥', true);
+      return;
+    }
+    chrome.storage.local
+      .set({ baiduAppId: appId, baiduSecret: secret })
+      .then(run);
+    return;
+  }
+  run();
 }
 
 function fillTlSelect(selectEl, selected) {
@@ -120,23 +181,30 @@ enabledEl.addEventListener('change', async () => {
   await chrome.storage.sync.set({ enabled: enabledEl.checked });
 });
 
-setGoogleDefaultBtn.addEventListener('click', async () => {
-  await chrome.storage.sync.set({ translateProvider: PROVIDER_GOOGLE_GTX });
-  updateProviderActiveUi(PROVIDER_GOOGLE_GTX);
-  showProviderMsg('已设为默认：Google 免费接口', false);
+setGoogleDefaultBtn.addEventListener('click', () => {
+  setDefaultProvider(PROVIDER_GOOGLE_GTX, 'Google 免费接口');
+});
+setMicrosoftDefaultBtn.addEventListener('click', () => {
+  setDefaultProvider(PROVIDER_MICROSOFT_EDGE, '微软免费接口');
+});
+setBingDefaultBtn.addEventListener('click', () => {
+  setDefaultProvider(PROVIDER_BING_WEB, '必应免费接口');
+});
+setBaiduDefaultBtn.addEventListener('click', () => {
+  setDefaultProvider(PROVIDER_BAIDU, '百度翻译');
 });
 
-setBaiduDefaultBtn.addEventListener('click', async () => {
-  const appId = String(baiduAppIdEl.value || '').trim();
-  const secret = String(baiduSecretEl.value || '').trim();
-  if (!hasBaiduCredentials(appId, secret)) {
-    showProviderMsg('请先填写百度 APP ID 和密钥', true);
-    return;
-  }
-  await chrome.storage.local.set({ baiduAppId: appId, baiduSecret: secret });
-  await chrome.storage.sync.set({ translateProvider: PROVIDER_BAIDU });
-  updateProviderActiveUi(PROVIDER_BAIDU);
-  showProviderMsg('已设为默认：百度翻译', false);
+testGoogleBtn.addEventListener('click', () => {
+  testProvider(PROVIDER_GOOGLE_GTX);
+});
+testMicrosoftBtn.addEventListener('click', () => {
+  testProvider(PROVIDER_MICROSOFT_EDGE);
+});
+testBingBtn.addEventListener('click', () => {
+  testProvider(PROVIDER_BING_WEB);
+});
+testBaiduBtn.addEventListener('click', () => {
+  testProvider(PROVIDER_BAIDU);
 });
 
 saveBaiduBtn.addEventListener('click', async () => {
@@ -148,31 +216,6 @@ saveBaiduBtn.addEventListener('click', async () => {
   }
   await chrome.storage.local.set({ baiduAppId: appId, baiduSecret: secret });
   showProviderMsg('已保存百度凭证（仅本机）', false);
-});
-
-testBaiduBtn.addEventListener('click', async () => {
-  showProviderMsg('测试中…', false);
-  const appId = String(baiduAppIdEl.value || '').trim();
-  const secret = String(baiduSecretEl.value || '').trim();
-  if (!hasBaiduCredentials(appId, secret)) {
-    showProviderMsg('请先填写百度 APP ID 和密钥', true);
-    return;
-  }
-  await chrome.storage.local.set({ baiduAppId: appId, baiduSecret: secret });
-  chrome.runtime.sendMessage(
-    { type: 'TEST_TRANSLATE_PROVIDER', provider: 'baidu' },
-    (res) => {
-      if (chrome.runtime.lastError) {
-        showProviderMsg(chrome.runtime.lastError.message, true);
-        return;
-      }
-      if (res && res.ok) {
-        showProviderMsg('OK：' + res.text, false);
-      } else {
-        showProviderMsg((res && res.error) || '测试失败', true);
-      }
-    }
-  );
 });
 
 async function addSite() {

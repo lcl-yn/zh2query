@@ -234,7 +234,8 @@
 
     <h2>翻译服务</h2>
     <p class="lead" style="margin-bottom: 12px">
-      选择默认翻译 API。百度需在
+      选择默认翻译 API。Google / 微软 / 必应为免密钥接口；失败时会自动尝试其他免费接口。
+      百度需在
       <a href="https://fanyi-api.baidu.com/" target="_blank" rel="noopener"
         >百度翻译开放平台</a
       >
@@ -250,6 +251,35 @@
       </div>
       <div class="provider-actions">
         <button type="button" id="setGoogleDefaultBtn">设为默认</button>
+        <button type="button" id="testGoogleBtn" class="secondary">测试连通性</button>
+      </div>
+    </div>
+
+    <div class="provider-card" id="microsoftCard">
+      <div class="provider-main">
+        <div class="provider-title">
+          微软免费接口
+          <span class="badge-active" id="microsoftActiveBadge">使用中</span>
+        </div>
+        <p class="provider-hint">无需填写凭证（Edge 匿名接口）。</p>
+      </div>
+      <div class="provider-actions">
+        <button type="button" id="setMicrosoftDefaultBtn">设为默认</button>
+        <button type="button" id="testMicrosoftBtn" class="secondary">测试连通性</button>
+      </div>
+    </div>
+
+    <div class="provider-card" id="bingCard">
+      <div class="provider-main">
+        <div class="provider-title">
+          必应免费接口
+          <span class="badge-active" id="bingActiveBadge">使用中</span>
+        </div>
+        <p class="provider-hint">无需填写凭证（网页翻译接口）。</p>
+      </div>
+      <div class="provider-actions">
+        <button type="button" id="setBingDefaultBtn">设为默认</button>
+        <button type="button" id="testBingBtn" class="secondary">测试连通性</button>
       </div>
     </div>
 
