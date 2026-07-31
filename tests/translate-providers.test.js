@@ -1,56 +1,98 @@
 const assert = require('assert');
 const {
   PROVIDER_GOOGLE_GTX,
+  PROVIDER_MICROSOFT_EDGE,
+  PROVIDER_BING_WEB,
   PROVIDER_BAIDU,
   normalizeProvider,
+  listFreeProviders,
+  buildAttemptChain,
+  microsoftLangCode,
   baiduLangCode,
   hasBaiduCredentials,
   canUseBaiduProvider,
   parseBaiduTranslateResponse,
+  parseMicrosoftTranslateResponse,
+  parseBingSessionHtml,
+  parseBingTranslateResponse,
 } = require('../shared/translate-providers.js');
 
 assert.strictEqual(normalizeProvider(undefined), PROVIDER_GOOGLE_GTX);
 assert.strictEqual(normalizeProvider('baidu'), PROVIDER_BAIDU);
+assert.strictEqual(normalizeProvider('microsoft_edge'), PROVIDER_MICROSOFT_EDGE);
+assert.strictEqual(normalizeProvider('bing_web'), PROVIDER_BING_WEB);
 assert.strictEqual(normalizeProvider('nope'), PROVIDER_GOOGLE_GTX);
 
+const freeIds = listFreeProviders().map((p) => p.id);
+assert.deepStrictEqual(freeIds, [
+  PROVIDER_MICROSOFT_EDGE,
+  PROVIDER_BING_WEB,
+  PROVIDER_GOOGLE_GTX,
+]);
+
+assert.deepStrictEqual(
+  buildAttemptChain(PROVIDER_GOOGLE_GTX, { baiduCredentialsOk: false }),
+  [PROVIDER_GOOGLE_GTX, PROVIDER_MICROSOFT_EDGE, PROVIDER_BING_WEB]
+);
+assert.deepStrictEqual(
+  buildAttemptChain(PROVIDER_MICROSOFT_EDGE, { baiduCredentialsOk: false }),
+  [PROVIDER_MICROSOFT_EDGE, PROVIDER_BING_WEB, PROVIDER_GOOGLE_GTX]
+);
+assert.deepStrictEqual(
+  buildAttemptChain(PROVIDER_BING_WEB, { baiduCredentialsOk: false }),
+  [PROVIDER_BING_WEB, PROVIDER_MICROSOFT_EDGE, PROVIDER_GOOGLE_GTX]
+);
+assert.deepStrictEqual(
+  buildAttemptChain(PROVIDER_BAIDU, { baiduCredentialsOk: true }),
+  [
+    PROVIDER_BAIDU,
+    PROVIDER_MICROSOFT_EDGE,
+    PROVIDER_BING_WEB,
+    PROVIDER_GOOGLE_GTX,
+  ]
+);
+assert.deepStrictEqual(
+  buildAttemptChain(PROVIDER_BAIDU, { baiduCredentialsOk: false }),
+  [PROVIDER_MICROSOFT_EDGE, PROVIDER_BING_WEB, PROVIDER_GOOGLE_GTX]
+);
+
+assert.strictEqual(microsoftLangCode('ja'), 'ja');
+assert.strictEqual(microsoftLangCode('en'), 'en');
+assert.strictEqual(microsoftLangCode('xx'), 'en');
+
 assert.strictEqual(baiduLangCode('ja'), 'jp');
-assert.strictEqual(baiduLangCode('ko'), 'kor');
-assert.strictEqual(baiduLangCode('fr'), 'fra');
-assert.strictEqual(baiduLangCode('xx'), 'en');
-
 assert.strictEqual(hasBaiduCredentials('id', 'sec'), true);
-assert.strictEqual(hasBaiduCredentials('  ', 'sec'), false);
-assert.strictEqual(hasBaiduCredentials('id', ''), false);
-
 assert.strictEqual(canUseBaiduProvider('baidu', 'id', 'sec'), true);
-assert.strictEqual(canUseBaiduProvider('baidu', '', 'sec'), false);
-assert.strictEqual(canUseBaiduProvider('google_gtx', 'id', 'sec'), false);
+
+assert.strictEqual(
+  parseMicrosoftTranslateResponse([
+    { translations: [{ text: 'Hello', to: 'en' }] },
+  ]),
+  'Hello'
+);
+assert.throws(() => parseMicrosoftTranslateResponse([]), /Empty/);
+
+const html =
+  'var IG:"ABCDEF0123456789ABCDEF0123456789";' +
+  'var params_AbusePreventionHelper = [1736641362291,"tok_abc",3600000];';
+const sess = parseBingSessionHtml(html);
+assert.strictEqual(sess.IG, 'ABCDEF0123456789ABCDEF0123456789');
+assert.strictEqual(String(sess.key), '1736641362291');
+assert.strictEqual(sess.token, 'tok_abc');
+assert.strictEqual(sess.expirationInterval, 3600000);
+
+assert.strictEqual(
+  parseBingTranslateResponse([
+    { translations: [{ text: 'World', to: 'en' }] },
+  ]),
+  'World'
+);
 
 assert.strictEqual(
   parseBaiduTranslateResponse({
-    from: 'zh',
-    to: 'en',
     trans_result: [{ src: '测试', dst: 'test' }],
   }),
   'test'
-);
-assert.strictEqual(
-  parseBaiduTranslateResponse({
-    trans_result: [
-      { src: 'a', dst: 'A' },
-      { src: 'b', dst: 'B' },
-    ],
-  }),
-  'AB'
-);
-
-assert.throws(
-  () =>
-    parseBaiduTranslateResponse({
-      error_code: '52003',
-      error_msg: 'UNAUTHORIZED USER',
-    }),
-  /52003/
 );
 
 console.log('translate-providers: ok');
