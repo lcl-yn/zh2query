@@ -73,6 +73,7 @@ assert.strictEqual(
 assert.throws(() => parseMicrosoftTranslateResponse([]), /Empty/);
 
 const html =
+  'data-iid="translator.5023" ' +
   'var IG:"ABCDEF0123456789ABCDEF0123456789";' +
   'var params_AbusePreventionHelper = [1736641362291,"tok_abc",3600000];';
 const sess = parseBingSessionHtml(html);
@@ -80,12 +81,22 @@ assert.strictEqual(sess.IG, 'ABCDEF0123456789ABCDEF0123456789');
 assert.strictEqual(String(sess.key), '1736641362291');
 assert.strictEqual(sess.token, 'tok_abc');
 assert.strictEqual(sess.expirationInterval, 3600000);
+assert.strictEqual(sess.IID, 'translator.5023');
+assert.strictEqual(parseBingSessionHtml(
+  'var IG:"ABCDEF0123456789ABCDEF0123456789";' +
+    'var params_AbusePreventionHelper = [1,"tok",3600000];'
+).IID, 'translator.5023');
 
 assert.strictEqual(
   parseBingTranslateResponse([
     { translations: [{ text: 'World', to: 'en' }] },
   ]),
   'World'
+);
+assert.throws(() => parseBingTranslateResponse({ statusCode: 205 }), /Bing 205/);
+assert.throws(
+  () => parseBingTranslateResponse({ ShowCaptcha: false }),
+  /Bing captcha/
 );
 
 assert.strictEqual(

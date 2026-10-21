@@ -145,17 +145,36 @@ function parseBingSessionHtml(html) {
   if (!igMatch || !helperMatch) {
     throw new Error('Bing session parse failed');
   }
+  const iidMatch = s.match(/\bdata-iid="([^"]+)"/i);
   return {
     IG: igMatch[1],
     key: helperMatch[1],
     token: helperMatch[2],
     expirationInterval: Number(helperMatch[3]) || 3600000,
+    IID: iidMatch ? iidMatch[1] : 'translator.5023',
   };
 }
 
 function parseBingTranslateResponse(data) {
-  // Bing ttranslatev3 常见与微软相同：[{ translations: [{ text }] }]
-  return parseMicrosoftTranslateResponse(data);
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    if (data.ShowCaptcha != null) {
+      throw new Error('Bing captcha');
+    }
+    if (data.statusCode != null) {
+      throw new Error('Bing ' + data.statusCode);
+    }
+  }
+  if (!Array.isArray(data) || data.length === 0) {
+    throw new Error('Empty bing response');
+  }
+  const text =
+    data[0] && data[0].translations && data[0].translations[0]
+      ? data[0].translations[0].text
+      : null;
+  if (typeof text !== 'string' || !text) {
+    throw new Error('Empty bing response');
+  }
+  return text;
 }
 
 if (typeof module !== 'undefined' && module.exports) {

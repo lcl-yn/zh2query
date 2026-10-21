@@ -89,57 +89,22 @@ async function translateBaidu(text, tl, appId, secret, timeoutMs) {
   }
 }
 
-let microsoftTokenCache = { token: '', expMs: 0 };
-let microsoftTokenInflight = null;
-let bingSessionCache = { IG: '', key: '', token: '', expMs: 0 };
+let bingSessionCache = {
+  origin: '',
+  IG: '',
+  IID: '',
+  key: '',
+  token: '',
+  expMs: 0,
+};
 let bingSessionInflight = null;
 
-function decodeJwtExpMs(token) {
-  try {
-    const part = String(token).split('.')[1];
-    if (!part) return 0;
-    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
-    return typeof json.exp === 'number' ? json.exp * 1000 : 0;
-  } catch (_e) {
-    return 0;
-  }
-}
-
-async function getMicrosoftEdgeToken() {
-  const now = Date.now();
-  if (microsoftTokenCache.token && microsoftTokenCache.expMs > now + 60000) {
-    return microsoftTokenCache.token;
-  }
-  if (microsoftTokenInflight) return microsoftTokenInflight;
-  microsoftTokenInflight = (async () => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
-    try {
-      const res = await fetch('https://edge.microsoft.com/translate/auth', {
-        signal: controller.signal,
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const token = (await res.text()).trim();
-      if (!token) throw new Error('Empty microsoft auth');
-      microsoftTokenCache = {
-        token,
-        expMs: decodeJwtExpMs(token) || now + 8 * 60 * 1000,
-      };
-      return token;
-    } finally {
-      clearTimeout(timer);
-      microsoftTokenInflight = null;
-    }
-  })();
-  return microsoftTokenInflight;
-}
-
 async function translateMicrosoftEdge(text, tl) {
-  const token = await getMicrosoftEdgeToken();
   const to = microsoftLangCode(normalizeTl(tl));
   const url =
-    'https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&from=zh-Hans&to=' +
-    encodeURIComponent(to);
+    'https://edge.microsoft.com/translate/translatetext?from=zh-Hans&to=' +
+    encodeURIComponent(to) +
+    '&isEnterpriseClient=false';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
   try {
@@ -147,20 +112,20 @@ async function translateMicrosoftEdge(text, tl) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + token,
       },
-      body: JSON.stringify([{ Text: text }]),
+      body: JSON.stringify([String(text)]),
       signal: controller.signal,
     });
-    if (res.status === 401) {
-      microsoftTokenCache = { token: '', expMs: 0 };
-    }
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     return parseMicrosoftTranslateResponse(data);
   } finally {
     clearTimeout(timer);
   }
+}
+
+function emptyBingSession() {
+  return { origin: '', IG: '', IID: '', key: '', token: '', expMs: 0 };
 }
 
 async function getBingSession() {
@@ -173,14 +138,19 @@ async function getBingSession() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
     try {
-      const res = await fetch('https://cn.bing.com/translator', {
+      const res = await fetch('https://www.bing.com/translator', {
+        redirect: 'follow',
+        credentials: 'include',
         signal: controller.signal,
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const html = await res.text();
       const sess = parseBingSessionHtml(html);
+      const origin = new URL(res.url).origin;
       bingSessionCache = {
+        origin,
         IG: sess.IG,
+        IID: sess.IID,
         key: String(sess.key),
         token: sess.token,
         expMs: now + (sess.expirationInterval || 3600000),
@@ -199,9 +169,11 @@ async function translateBingWeb(text, tl) {
     const sess = await getBingSession();
     const to = microsoftLangCode(normalizeTl(tl));
     const url =
-      'https://cn.bing.com/ttranslatev3?isVertical=1&IG=' +
+      sess.origin +
+      '/ttranslatev3?isVertical=1&IG=' +
       encodeURIComponent(sess.IG) +
-      '&IID=translator.5026';
+      '&IID=' +
+      encodeURIComponent(sess.IID);
     const body = new URLSearchParams({
       fromLang: 'zh-Hans',
       to,
@@ -214,14 +186,19 @@ async function translateBingWeb(text, tl) {
     try {
       const res = await fetch(url, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: body.toString(),
         signal: controller.signal,
       });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const detail =
+          data && data.statusCode != null ? ' Bing ' + data.statusCode : '';
+        throw new Error('HTTP ' + res.status + detail);
+      }
       return parseBingTranslateResponse(data);
     } finally {
       clearTimeout(timer);
@@ -231,7 +208,7 @@ async function translateBingWeb(text, tl) {
   try {
     return await runOnce();
   } catch (_err) {
-    bingSessionCache = { IG: '', key: '', token: '', expMs: 0 };
+    bingSessionCache = emptyBingSession();
     return await runOnce();
   }
 }
