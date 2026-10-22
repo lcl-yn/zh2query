@@ -63,20 +63,20 @@ async function setDefaultProvider(providerId, successLabel) {
 function testProvider(providerId) {
   showProviderMsg('测试中…', false);
   const run = () => {
-    chrome.runtime.sendMessage(
-      { type: 'TEST_TRANSLATE_PROVIDER', provider: providerId },
-      (res) => {
-        if (chrome.runtime.lastError) {
-          showProviderMsg(chrome.runtime.lastError.message, true);
-          return;
-        }
+    sendRuntimeMessage({
+      type: 'TEST_TRANSLATE_PROVIDER',
+      provider: providerId,
+    })
+      .then((res) => {
         if (res && res.ok) {
           showProviderMsg('OK：' + res.text, false);
         } else {
           showProviderMsg((res && res.error) || '测试失败', true);
         }
-      }
-    );
+      })
+      .catch((err) => {
+        showProviderMsg(describeRuntimeError(err), true);
+      });
   };
   if (providerId === PROVIDER_BAIDU) {
     const appId = String(baiduAppIdEl.value || '').trim();
@@ -247,3 +247,6 @@ siteInput.addEventListener('keydown', (e) => {
 });
 
 load();
+sendRuntimeMessage({ type: 'PING' }).catch((err) => {
+  showProviderMsg(describeRuntimeError(err), true);
+});

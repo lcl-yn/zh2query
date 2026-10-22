@@ -204,26 +204,14 @@
 
   function requestTranslate(text, tl) {
     const useTl = tl || targetTl;
-    return new Promise((resolve) => {
-      try {
-        chrome.runtime.sendMessage(
-          { type: 'TRANSLATE', text, tl: useTl },
-          (response) => {
-            if (chrome.runtime.lastError) {
-              resolve(null);
-              return;
-            }
-            if (response && response.ok && typeof response.text === 'string') {
-              resolve(response.text);
-            } else {
-              resolve(null);
-            }
-          }
-        );
-      } catch {
-        resolve(null);
-      }
-    });
+    return sendRuntimeMessage({ type: 'TRANSLATE', text, tl: useTl })
+      .then((response) => {
+        if (response && response.ok && typeof response.text === 'string') {
+          return response.text;
+        }
+        return null;
+      })
+      .catch(() => null);
   }
 
   function pickQuery(event) {

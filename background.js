@@ -7,7 +7,7 @@ importScripts(
 );
 
 const TRANSLATE_TIMEOUT_MS = 3000;
-const TEST_TIMEOUT_MS = 5000;
+const TEST_TIMEOUT_MS = 8000;
 const LAST_TRANSLATE_KEY = 'lastTranslate';
 
 function storageGet(area, defaults) {
@@ -99,14 +99,17 @@ let bingSessionCache = {
 };
 let bingSessionInflight = null;
 
-async function translateMicrosoftEdge(text, tl) {
+async function translateMicrosoftEdge(text, tl, timeoutMs) {
   const to = microsoftLangCode(normalizeTl(tl));
   const url =
     'https://edge.microsoft.com/translate/translatetext?from=zh-Hans&to=' +
     encodeURIComponent(to) +
     '&isEnterpriseClient=false';
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
+  const timer = setTimeout(
+    () => controller.abort(),
+    timeoutMs || TRANSLATE_TIMEOUT_MS
+  );
   try {
     const res = await fetch(url, {
       method: 'POST',
@@ -128,7 +131,7 @@ function emptyBingSession() {
   return { origin: '', IG: '', IID: '', key: '', token: '', expMs: 0 };
 }
 
-async function getBingSession() {
+async function getBingSession(timeoutMs) {
   const now = Date.now();
   if (bingSessionCache.token && bingSessionCache.expMs > now + 30000) {
     return bingSessionCache;
@@ -136,7 +139,10 @@ async function getBingSession() {
   if (bingSessionInflight) return bingSessionInflight;
   bingSessionInflight = (async () => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
+    const timer = setTimeout(
+      () => controller.abort(),
+      timeoutMs || TRANSLATE_TIMEOUT_MS
+    );
     try {
       const res = await fetch('https://www.bing.com/translator', {
         redirect: 'follow',
@@ -164,9 +170,10 @@ async function getBingSession() {
   return bingSessionInflight;
 }
 
-async function translateBingWeb(text, tl) {
+async function translateBingWeb(text, tl, timeoutMs) {
+  const limit = timeoutMs || TRANSLATE_TIMEOUT_MS;
   const runOnce = async () => {
-    const sess = await getBingSession();
+    const sess = await getBingSession(limit);
     const to = microsoftLangCode(normalizeTl(tl));
     const url =
       sess.origin +
@@ -182,7 +189,7 @@ async function translateBingWeb(text, tl) {
       key: sess.key,
     });
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), limit);
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -289,6 +296,11 @@ ensureSitesMigrated();
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || !message.type) return;
 
+  if (message.type === 'PING') {
+    sendResponse({ ok: true });
+    return;
+  }
+
   if (message.type === 'TRANSLATE') {
     const q = String(message.text || '');
     translateRouter(q, message.tl)
@@ -367,12 +379,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           return;
         }
         if (provider === PROVIDER_MICROSOFT_EDGE) {
-          const text = await translateMicrosoftEdge('你好', 'en');
+          const text = await translateMicrosoftEdge(
+            '你好',
+            'en',
+            TEST_TIMEOUT_MS
+          );
           sendResponse({ ok: true, text });
           return;
         }
         if (provider === PROVIDER_BING_WEB) {
-          const text = await translateBingWeb('你好', 'en');
+          const text = await translateBingWeb('你好', 'en', TEST_TIMEOUT_MS);
           sendResponse({ ok: true, text });
           return;
         }
