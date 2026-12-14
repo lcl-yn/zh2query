@@ -41,24 +41,65 @@ async function saveLastTranslate(entry) {
   });
 }
 
-async function translateGoogleGtx(text, tl) {
-  const target = normalizeTl(tl);
-  const url =
-    'https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=' +
-    encodeURIComponent(target) +
-    '&dt=t&q=' +
-    encodeURIComponent(text);
+const GOOGLE_TRANSLATE_PA_KEY = 'AIzaSyATBXajvzQLTDHEQbcpq0Ihe0vWDHmO520';
 
+async function fetchJsonWithTimeout(url, options, timeoutMs) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal });
+    const res = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    return parseTranslateResponse(data);
+    return await res.json();
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Google 免费翻译：Chrome 词典接口，失败则 translate-pa。
+ * @param {string} text
+ * @param {string} tl
+ * @returns {Promise<string>}
+ */
+async function translateGoogleGtx(text, tl) {
+  const target = normalizeTl(tl);
+  const q = String(text);
+  const errors = [];
+
+  try {
+    const url =
+      'https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=zh-CN&tl=' +
+      encodeURIComponent(target) +
+      '&q=' +
+      encodeURIComponent(q);
+    const data = await fetchJsonWithTimeout(url, {}, TRANSLATE_TIMEOUT_MS);
+    return parseTranslateResponse(data);
+  } catch (err) {
+    errors.push(err && err.message ? err.message : String(err));
+  }
+
+  try {
+    const data = await fetchJsonWithTimeout(
+      'https://translate-pa.googleapis.com/v1/translateHtml',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json+protobuf',
+          'X-Goog-API-Key': GOOGLE_TRANSLATE_PA_KEY,
+        },
+        body: JSON.stringify([[[q], 'zh-CN', target], 'te_lib']),
+      },
+      TRANSLATE_TIMEOUT_MS
+    );
+    return parseTranslateResponse(data);
+  } catch (err) {
+    errors.push(err && err.message ? err.message : String(err));
+  }
+
+  throw new Error(errors.filter(Boolean).join('; ') || 'google translate failed');
 }
 
 async function translateBaidu(text, tl, appId, secret, timeoutMs) {

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-1.5.2-3b82f6?style=flat-square" />
+  <img alt="version" src="https://img.shields.io/badge/version-1.5.3-3b82f6?style=flat-square" />
   <img alt="manifest" src="https://img.shields.io/badge/Manifest-V3-22c55e?style=flat-square" />
   <img alt="chrome" src="https://img.shields.io/badge/Chrome-supported-4285F4?style=flat-square&logo=googlechrome&logoColor=white" />
   <img alt="edge" src="https://img.shields.io/badge/Edge-supported-0078D4?style=flat-square&logo=microsoftedge&logoColor=white" />

@@ -7,6 +7,17 @@ assert.strictEqual(parseTranslateResponse(sample), 'Wind and Cloud comics');
 const multi = [[['Hello ', '你好'], ['world', '世界']]];
 assert.strictEqual(parseTranslateResponse(multi), 'Hello world');
 
+assert.strictEqual(parseTranslateResponse(['Hello']), 'Hello');
+assert.strictEqual(
+  parseTranslateResponse([['Complete works of Fengyun comics']]),
+  'Complete works of Fengyun comics'
+);
+assert.strictEqual(
+  parseTranslateResponse([['Hello'], [' world']]),
+  'Hello world'
+);
+
 assert.throws(() => parseTranslateResponse(null));
 assert.throws(() => parseTranslateResponse({}));
+assert.throws(() => parseTranslateResponse([]));
 console.log('parse-translate: ok');
