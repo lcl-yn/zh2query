@@ -4,7 +4,7 @@ const { execFileSync, spawnSync } = require('child_process');
 
 const root = __dirname;
 const dist = path.join(root, 'dist');
-const pkgName = 'google-zh2en-search';
+const pkgName = 'zh2query';
 const pkg = path.join(dist, pkgName);
 const version = JSON.parse(
   fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')
