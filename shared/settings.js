@@ -67,6 +67,7 @@ async function setBaiduCredentials(appId, secret) {
 
 const GLOBAL_INPUT_TRANSLATE_KEY = 'globalInputTranslate';
 const GLOBAL_INPUT_TL_KEY = 'globalInputTl';
+const TIMEOUT_RETURN_KEY = 'timeoutReturn';
 const GLOBAL_INPUT_TLS = ['en', 'ja', 'ko', 'fr', 'de', 'es'];
 
 function normalizeGlobalInputTl(v) {
@@ -97,6 +98,19 @@ async function getGlobalInputTl() {
 async function setGlobalInputTl(tl) {
   await chrome.storage.sync.set({
     [GLOBAL_INPUT_TL_KEY]: normalizeGlobalInputTl(tl),
+  });
+}
+
+async function getTimeoutReturn() {
+  const result = await chrome.storage.sync.get({
+    [TIMEOUT_RETURN_KEY]: false,
+  });
+  return result[TIMEOUT_RETURN_KEY] === true;
+}
+
+async function setTimeoutReturn(value) {
+  await chrome.storage.sync.set({
+    [TIMEOUT_RETURN_KEY]: Boolean(value),
   });
 }
 
@@ -132,6 +146,9 @@ if (typeof module !== 'undefined' && module.exports) {
     setBaiduCredentials,
     GLOBAL_INPUT_TRANSLATE_KEY,
     GLOBAL_INPUT_TL_KEY,
+    TIMEOUT_RETURN_KEY,
+    getTimeoutReturn,
+    setTimeoutReturn,
     normalizeGlobalInputTl,
     getGlobalInputTranslate,
     setGlobalInputTranslate,

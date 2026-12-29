@@ -4,6 +4,7 @@ const lastStatusEl = document.getElementById('lastStatus');
 const openOptions = document.getElementById('openOptions');
 const globalInputEl = document.getElementById('globalInputTranslate');
 const globalTlEl = document.getElementById('globalInputTl');
+const timeoutReturnEl = document.getElementById('timeoutReturn');
 
 function fillGlobalTlOptions() {
   const langs =
@@ -111,6 +112,7 @@ async function load() {
       showLastTranslate: true,
       globalInputTranslate: false,
       globalInputTl: 'en',
+      timeoutReturn: false,
     }),
     chrome.storage.local.get({ lastTranslate: null }),
   ]);
@@ -122,6 +124,7 @@ async function load() {
       ? normalizeTl(syncResult.globalInputTl)
       : syncResult.globalInputTl || 'en';
   globalTlEl.value = tl;
+  timeoutReturnEl.checked = syncResult.timeoutReturn === true;
   syncGlobalTlEnabled();
   renderLastStatus(localResult.lastTranslate, showLastEl.checked);
 }
@@ -149,6 +152,10 @@ globalTlEl.addEventListener('change', async () => {
       ? normalizeTl(globalTlEl.value)
       : globalTlEl.value;
   await chrome.storage.sync.set({ globalInputTl: tl });
+});
+
+timeoutReturnEl.addEventListener('change', async () => {
+  await chrome.storage.sync.set({ timeoutReturn: timeoutReturnEl.checked });
 });
 
 openOptions.addEventListener('click', (e) => {

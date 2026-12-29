@@ -1,4 +1,3 @@
-const enabledEl = document.getElementById('enabled');
 const siteInput = document.getElementById('siteInput');
 const addTlEl = document.getElementById('addTl');
 const addBtn = document.getElementById('addBtn');
@@ -159,13 +158,11 @@ async function load() {
   fillTlSelect(addTlEl, 'en');
   const [syncResult, localResult] = await Promise.all([
     chrome.storage.sync.get({
-      enabled: true,
       sites: null,
       translateProvider: 'google_gtx',
     }),
     chrome.storage.local.get({ baiduAppId: '', baiduSecret: '' }),
   ]);
-  enabledEl.checked = syncResult.enabled !== false;
   const { sites: normalized, migrated } = migrateSites(syncResult.sites);
   sites = normalized;
   if (!Array.isArray(syncResult.sites) || migrated) {
@@ -176,10 +173,6 @@ async function load() {
   baiduSecretEl.value = localResult.baiduSecret || '';
   renderList();
 }
-
-enabledEl.addEventListener('change', async () => {
-  await chrome.storage.sync.set({ enabled: enabledEl.checked });
-});
 
 setGoogleDefaultBtn.addEventListener('click', () => {
   setDefaultProvider(PROVIDER_GOOGLE_GTX, 'Google 免费接口');

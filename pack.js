@@ -33,9 +33,13 @@ fs.cpSync(path.join(root, 'icons'), path.join(pkg, 'icons'), {
 });
 
 const zipPath = path.join(dist, `${pkgName}-${version}.zip`);
-execFileSync('tar', ['-a', '-c', '-f', zipPath, '-C', pkg, '.'], {
-  stdio: 'inherit',
-});
+const tarArgs = ['-a', '-c', '-f', zipPath, '-C', pkg, '.'];
+try {
+  // GNU tar 会把 Windows 盘符 D: 当作远程主机，需 --force-local
+  execFileSync('tar', ['--force-local', ...tarArgs], { stdio: 'pipe' });
+} catch {
+  execFileSync('tar', tarArgs, { stdio: 'inherit' });
+}
 
 const edgeCandidates = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',

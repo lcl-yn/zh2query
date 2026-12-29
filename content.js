@@ -14,6 +14,7 @@
   let targetTl = 'en';
   let globalInputTranslate = false;
   let globalInputTl = 'en';
+  let timeoutReturn = false;
 
   function applySites(raw) {
     if (typeof migrateSites === 'function') {
@@ -49,6 +50,7 @@
         sites: null,
         globalInputTranslate: false,
         globalInputTl: 'en',
+        timeoutReturn: false,
       },
       (result) => {
         enabled = result.enabled !== false;
@@ -58,6 +60,7 @@
           typeof normalizeTl === 'function'
             ? normalizeTl(result.globalInputTl)
             : result.globalInputTl || 'en';
+        timeoutReturn = result.timeoutReturn === true;
       }
     );
     chrome.storage.onChanged.addListener((changes, area) => {
@@ -77,6 +80,9 @@
             ? normalizeTl(changes.globalInputTl.newValue)
             : changes.globalInputTl.newValue || 'en';
       }
+      if (changes.timeoutReturn) {
+        timeoutReturn = changes.timeoutReturn.newValue === true;
+      }
     });
   } catch {
     enabled = true;
@@ -87,23 +93,49 @@
     return typeof text === 'string' && CHINESE_RE.test(text);
   }
 
-  function isEditableField(el) {
-    if (!el || el.disabled || el.readOnly) return false;
-    const tag = el.tagName;
-    if (tag === 'TEXTAREA') return true;
-    if (tag !== 'INPUT') return false;
-    const type = (el.type || 'text').toLowerCase();
-    return (
-      type === 'text' ||
-      type === 'search' ||
-      type === '' ||
-      type === 'url' ||
-      !el.type
-    );
+  function checkEditable(el) {
+    return typeof isEditableField === 'function' ? isEditableField(el) : false;
+  }
+
+  function checkContentEditable(el) {
+    return typeof isContentEditable === 'function'
+      ? isContentEditable(el)
+      : false;
+  }
+
+  function readEditableText(el) {
+    return typeof getEditableText === 'function'
+      ? getEditableText(el)
+      : String((el && el.value) || '');
+  }
+
+  function applyEditableValue(el, value) {
+    if (typeof writeEditableValue === 'function') {
+      return writeEditableValue(el, value);
+    }
+    const proto =
+      el.tagName === 'TEXTAREA'
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (descriptor && descriptor.set) {
+      descriptor.set.call(el, value);
+    } else {
+      el.value = value;
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+
+  function dispatchEnter(el) {
+    return typeof dispatchEnterKey === 'function'
+      ? dispatchEnterKey(el)
+      : false;
   }
 
   function findSearchInput(eventTarget) {
-    if (isEditableField(eventTarget) && hasChinese((eventTarget.value || '').trim())) {
+    if (checkEditable(eventTarget) && hasChinese(readEditableText(eventTarget).trim())) {
       return eventTarget;
     }
 
@@ -120,28 +152,15 @@
       'input[name="search_query"]',
       'textarea[aria-label][role="combobox"]',
       'input[aria-label][role="combobox"]',
+      '[contenteditable="true"]',
+      '[contenteditable="plaintext-only"]',
     ];
 
     for (const sel of selectors) {
       const el = document.querySelector(sel);
-      if (el && isEditableField(el)) return el;
+      if (el && checkEditable(el)) return el;
     }
     return null;
-  }
-
-  function setInputValue(input, value) {
-    const proto =
-      input.tagName === 'TEXTAREA'
-        ? HTMLTextAreaElement.prototype
-        : HTMLInputElement.prototype;
-    const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
-    if (descriptor && descriptor.set) {
-      descriptor.set.call(input, value);
-    } else {
-      input.value = value;
-    }
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   function isGoogleHost() {
@@ -149,9 +168,20 @@
     return h === 'google.com' || h.endsWith('.google.com') || /(^|\.)google\.[a-z.]+$/.test(h);
   }
 
+  function submitEditable(input) {
+    // 等受控编辑器（ProseMirror / Lexical / React）同步完内部状态再触发提交
+    setTimeout(() => {
+      if (document.contains(input)) dispatchEnter(input);
+    }, 30);
+  }
+
   function continueFocusedSubmit(input, text) {
     if (!input || !document.contains(input)) return;
-    setInputValue(input, text);
+    applyEditableValue(input, text);
+    if (checkContentEditable(input)) {
+      submitEditable(input);
+      return;
+    }
     const form = input.closest('form');
     if (form) {
       if (typeof form.requestSubmit === 'function') {
@@ -159,12 +189,18 @@
       } else {
         form.submit();
       }
+      return;
     }
+    dispatchEnter(input);
   }
 
   function continueSearch(input, text) {
     if (input && document.contains(input)) {
-      setInputValue(input, text);
+      applyEditableValue(input, text);
+      if (checkContentEditable(input)) {
+        submitEditable(input);
+        return;
+      }
       const form = input.closest('form');
       if (form) {
         translating = true;
@@ -198,7 +234,7 @@
       return;
     }
     if (input && document.contains(input)) {
-      setInputValue(input, text);
+      dispatchEnter(input);
     }
   }
 
@@ -214,23 +250,27 @@
       .catch(() => null);
   }
 
+  function hasUsableTranslation(text) {
+    return typeof text === 'string' && !!text.trim();
+  }
+
   function pickQuery(event) {
     const target = event && event.target;
     const input = findSearchInput(target);
     if (!input) return null;
-    const text = (input.value || '').trim();
+    const text = readEditableText(input).trim();
     if (!text) return null;
     return { input, text };
   }
 
   function pickFocusedInput(event) {
     const t =
-      (event && event.target && isEditableField(event.target) && event.target) ||
-      (document.activeElement && isEditableField(document.activeElement)
+      (event && event.target && checkEditable(event.target) && event.target) ||
+      (document.activeElement && checkEditable(document.activeElement)
         ? document.activeElement
         : null);
     if (!t) return null;
-    const text = (t.value || '').trim();
+    const text = readEditableText(t).trim();
     if (!text || !hasChinese(text)) return null;
     return { input: t, text };
   }
@@ -253,13 +293,14 @@
     (async () => {
       try {
         const translated = await requestTranslate(original, globalInputTl);
+        if (!hasUsableTranslation(translated) && timeoutReturn) return;
         const next =
           translated && translated.trim() && translated.trim() !== original
             ? translated.trim()
             : original;
         continueFocusedSubmit(input, next);
       } catch {
-        continueFocusedSubmit(input, original);
+        if (!timeoutReturn) continueFocusedSubmit(input, original);
       } finally {
         setTimeout(() => {
           translating = false;
@@ -289,13 +330,14 @@
     (async () => {
       try {
         const translated = await requestTranslate(original);
+        if (!hasUsableTranslation(translated) && timeoutReturn) return;
         const next =
           translated && translated.trim() && translated.trim() !== original
             ? translated.trim()
             : original;
         continueSearch(input, next);
       } catch {
-        continueSearch(input, original);
+        if (!timeoutReturn) continueSearch(input, original);
       } finally {
         setTimeout(() => {
           translating = false;
@@ -318,14 +360,21 @@
   }
 
   function onKeyDown(event) {
-    if (event.key !== 'Enter' || event.isComposing || event.repeat) return;
+    if (
+      event.key !== 'Enter' ||
+      event.isComposing ||
+      event.repeat ||
+      event.shiftKey
+    ) {
+      return;
+    }
 
     const mode = resolveMode();
     if (mode === 'none') return;
 
     if (mode === 'site') {
       const t = event.target;
-      if (!isEditableField(t) && !findSearchInput(t)) return;
+      if (!checkEditable(t) && !findSearchInput(t)) return;
 
       if (event.altKey) {
         const picked = pickQuery(event);
@@ -382,6 +431,7 @@
         'button.searchButton',
         '#searchButton',
         'button.cdx-search-input__end-button',
+        'button[data-testid="send-button"]',
       ].join(', ')
     );
     if (!btn) return;
