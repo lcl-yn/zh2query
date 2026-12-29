@@ -17,6 +17,8 @@ for (const f of [
   'manifest.json',
   'background.js',
   'content.js',
+  'sidepanel.html',
+  'sidepanel.js',
   'popup.html',
   'popup.js',
   'options.html',

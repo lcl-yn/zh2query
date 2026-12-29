@@ -36,22 +36,52 @@ const TRANSLATE_PROVIDERS = [
 const PROVIDER_IDS = new Set(TRANSLATE_PROVIDERS.map((p) => p.id));
 
 const BAIDU_LANG = {
+  'zh-cn': 'zh',
+  zh: 'zh',
   en: 'en',
   ja: 'jp',
   ko: 'kor',
   fr: 'fra',
   de: 'de',
   es: 'spa',
+  ru: 'ru',
+  auto: 'auto',
 };
 
 const MICROSOFT_LANG = {
+  'zh-cn': 'zh-Hans',
+  zh: 'zh-Hans',
   en: 'en',
   ja: 'ja',
   ko: 'ko',
   fr: 'fr',
   de: 'de',
   es: 'es',
+  ru: 'ru',
+  auto: 'auto',
 };
+
+const SOURCE_LANGS = new Set([
+  'auto',
+  'zh-CN',
+  'en',
+  'ja',
+  'ko',
+  'fr',
+  'de',
+  'es',
+  'ru',
+]);
+
+const TARGET_LANGS_SET = new Set([
+  'en',
+  'ja',
+  'ko',
+  'fr',
+  'de',
+  'es',
+  'zh-CN',
+]);
 
 function normalizeProvider(v) {
   const id = String(v || '');
@@ -84,13 +114,34 @@ function buildAttemptChain(primaryId, opts) {
 }
 
 function baiduLangCode(tl) {
-  const code = String(tl || '').toLowerCase();
+  const code = String(tl || '').trim().toLowerCase();
   return BAIDU_LANG[code] || 'en';
 }
 
 function microsoftLangCode(tl) {
-  const code = String(tl || '').toLowerCase();
+  const code = String(tl || '').trim().toLowerCase();
   return MICROSOFT_LANG[code] || 'en';
+}
+
+/** 规范化源语言：默认 auto（自动检测），支持 zh-CN 与常见语言。 */
+function normalizeSourceLang(sl) {
+  const raw = String(sl || '').trim().toLowerCase();
+  if (!raw || raw === 'auto') return 'auto';
+  if (raw === 'zh' || raw === 'zh-cn' || raw === 'zh-hans') return 'zh-CN';
+  return SOURCE_LANGS.has(raw) ? raw : 'auto';
+}
+
+/** 规范化目标语言：兼容原有的中译外与镜像页的译成中文（zh-CN）。 */
+function normalizeTargetLang(tl) {
+  const raw = String(tl || '').trim().toLowerCase();
+  if (raw === 'zh' || raw === 'zh-cn' || raw === 'zh-hans') return 'zh-CN';
+  return TARGET_LANGS_SET.has(raw) ? raw : 'en';
+}
+
+/** 微软 / 必应接口：auto 时省略 from/fromLang 参数以启用自动检测。 */
+function microsoftFromLang(sl) {
+  const src = normalizeSourceLang(sl);
+  return src === 'auto' ? '' : microsoftLangCode(src);
 }
 
 function hasBaiduCredentials(appId, secret) {
@@ -189,6 +240,9 @@ if (typeof module !== 'undefined' && module.exports) {
     buildAttemptChain,
     baiduLangCode,
     microsoftLangCode,
+    normalizeSourceLang,
+    normalizeTargetLang,
+    microsoftFromLang,
     hasBaiduCredentials,
     canUseBaiduProvider,
     parseBaiduTranslateResponse,

@@ -3,7 +3,8 @@ importScripts(
   'shared/sites.js',
   'shared/md5.js',
   'shared/baidu-sign.js',
-  'shared/translate-providers.js'
+  'shared/translate-providers.js',
+  'shared/mirror-dom.js'
 );
 
 const TRANSLATE_TIMEOUT_MS = 3000;
@@ -62,16 +63,20 @@ async function fetchJsonWithTimeout(url, options, timeoutMs) {
  * Google 免费翻译：Chrome 词典接口，失败则 translate-pa。
  * @param {string} text
  * @param {string} tl
+ * @param {string} [sl] 源语言，默认 zh-CN，中文对照侧栏传 auto
  * @returns {Promise<string>}
  */
-async function translateGoogleGtx(text, tl) {
-  const target = normalizeTl(tl);
+async function translateGoogleGtx(text, tl, sl) {
+  const target = normalizeTargetLang(tl);
+  const source = sl ? normalizeSourceLang(sl) : 'zh-CN';
   const q = String(text);
   const errors = [];
 
   try {
     const url =
-      'https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=zh-CN&tl=' +
+      'https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=' +
+      encodeURIComponent(source) +
+      '&tl=' +
       encodeURIComponent(target) +
       '&q=' +
       encodeURIComponent(q);
@@ -90,7 +95,7 @@ async function translateGoogleGtx(text, tl) {
           'Content-Type': 'application/json+protobuf',
           'X-Goog-API-Key': GOOGLE_TRANSLATE_PA_KEY,
         },
-        body: JSON.stringify([[[q], 'zh-CN', target], 'te_lib']),
+        body: JSON.stringify([[[q], source, target], 'te_lib']),
       },
       TRANSLATE_TIMEOUT_MS
     );
@@ -102,13 +107,13 @@ async function translateGoogleGtx(text, tl) {
   throw new Error(errors.filter(Boolean).join('; ') || 'google translate failed');
 }
 
-async function translateBaidu(text, tl, appId, secret, timeoutMs) {
+async function translateBaidu(text, tl, appId, secret, timeoutMs, sl) {
   const salt = String(Date.now());
   const sign = buildBaiduSign(appId, text, salt, secret);
   const params = new URLSearchParams({
     q: text,
-    from: 'zh',
-    to: baiduLangCode(normalizeTl(tl)),
+    from: baiduLangCode(sl ? normalizeSourceLang(sl) : 'zh-CN'),
+    to: baiduLangCode(normalizeTargetLang(tl)),
     appid: appId,
     salt,
     sign,
@@ -140,12 +145,14 @@ let bingSessionCache = {
 };
 let bingSessionInflight = null;
 
-async function translateMicrosoftEdge(text, tl, timeoutMs) {
-  const to = microsoftLangCode(normalizeTl(tl));
-  const url =
-    'https://edge.microsoft.com/translate/translatetext?from=zh-Hans&to=' +
-    encodeURIComponent(to) +
-    '&isEnterpriseClient=false';
+async function translateMicrosoftEdge(text, tl, timeoutMs, sl) {
+  const to = microsoftLangCode(normalizeTargetLang(tl));
+  const from = microsoftFromLang(sl || 'zh-CN');
+  const params = [];
+  if (from) params.push('from=' + encodeURIComponent(from));
+  params.push('to=' + encodeURIComponent(to));
+  params.push('isEnterpriseClient=false');
+  const url = 'https://edge.microsoft.com/translate/translatetext?' + params.join('&');
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(),
@@ -211,11 +218,12 @@ async function getBingSession(timeoutMs) {
   return bingSessionInflight;
 }
 
-async function translateBingWeb(text, tl, timeoutMs) {
+async function translateBingWeb(text, tl, timeoutMs, sl) {
   const limit = timeoutMs || TRANSLATE_TIMEOUT_MS;
   const runOnce = async () => {
     const sess = await getBingSession(limit);
-    const to = microsoftLangCode(normalizeTl(tl));
+    const to = microsoftLangCode(normalizeTargetLang(tl));
+    const from = microsoftFromLang(sl || 'zh-CN');
     const url =
       sess.origin +
       '/ttranslatev3?isVertical=1&IG=' +
@@ -223,12 +231,12 @@ async function translateBingWeb(text, tl, timeoutMs) {
       '&IID=' +
       encodeURIComponent(sess.IID);
     const body = new URLSearchParams({
-      fromLang: 'zh-Hans',
       to,
       text,
       token: sess.token,
       key: sess.key,
     });
+    if (from) body.set('fromLang', from);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), limit);
     try {
@@ -261,7 +269,7 @@ async function translateBingWeb(text, tl, timeoutMs) {
   }
 }
 
-async function invokeProvider(providerId, text, tl, creds) {
+async function invokeProvider(providerId, text, tl, creds, sl) {
   const id = normalizeProvider(providerId);
   if (id === PROVIDER_BAIDU) {
     return translateBaidu(
@@ -269,22 +277,25 @@ async function invokeProvider(providerId, text, tl, creds) {
       tl,
       creds.appId,
       creds.secret,
-      TRANSLATE_TIMEOUT_MS
+      TRANSLATE_TIMEOUT_MS,
+      sl
     );
   }
   if (id === PROVIDER_MICROSOFT_EDGE) {
-    return translateMicrosoftEdge(text, tl);
+    return translateMicrosoftEdge(text, tl, TRANSLATE_TIMEOUT_MS, sl);
   }
   if (id === PROVIDER_BING_WEB) {
-    return translateBingWeb(text, tl);
+    return translateBingWeb(text, tl, TRANSLATE_TIMEOUT_MS, sl);
   }
-  return translateGoogleGtx(text, tl);
+  return translateGoogleGtx(text, tl, sl);
 }
 
 /**
  * @returns {Promise<{ text: string, provider: string, fallback: boolean }>}
  */
-async function translateRouter(text, tl) {
+async function translateRouter(text, tl, sl) {
+  const target = normalizeTargetLang(tl);
+  const source = sl ? normalizeSourceLang(sl) : 'zh-CN';
   const sync = await storageGet('sync', { translateProvider: 'google_gtx' });
   const local = await storageGet('local', {
     baiduAppId: '',
@@ -302,7 +313,7 @@ async function translateRouter(text, tl) {
   for (let i = 0; i < chain.length; i++) {
     const id = chain[i];
     try {
-      const textOut = await invokeProvider(id, text, tl, creds);
+      const textOut = await invokeProvider(id, text, target, creds, source);
       return {
         text: textOut,
         provider: id,
@@ -313,6 +324,81 @@ async function translateRouter(text, tl) {
     }
   }
   throw lastError || new Error('translate failed');
+}
+
+const SIDE_PANEL_MENU_ID = 'zh2q-side-panel';
+
+function setupSidePanelMenu() {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: SIDE_PANEL_MENU_ID,
+      title: '打开中文对照侧边面板',
+      contexts: ['page'],
+    });
+  });
+}
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info && info.menuItemId === SIDE_PANEL_MENU_ID && tab && tab.id != null) {
+    if (chrome.sidePanel && chrome.sidePanel.open) {
+      chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+    }
+  }
+});
+
+function tabMessage(tabId, message) {
+  return new Promise((resolve, reject) => {
+    try {
+      chrome.tabs.sendMessage(tabId, message, (res) => {
+        const err = chrome.runtime.lastError;
+        if (err) reject(new Error(err.message || 'tab message failed'));
+        else resolve(res);
+      });
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+async function fetchStylesForSidePanel(urls) {
+  const results = [];
+  for (const url of (Array.isArray(urls) ? urls : []).slice(0, 40)) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      let css;
+      try {
+        const res = await fetch(String(url), { signal: controller.signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        css = await res.text();
+      } finally {
+        clearTimeout(timer);
+      }
+      results.push({ url: String(url), css: rewriteCssUrls(css, String(url)) });
+    } catch {
+      // 单条样式表失败不影响其余样式（srcdoc 中仍保留原 <link> 回退）
+    }
+  }
+  return results;
+}
+
+async function collectSidePanelSnapshot(tabId, message) {
+  if (tabId == null) throw new Error('未找到当前网页标签页');
+  const res = await tabMessage(tabId, { type: 'SIDE_PANEL_COLLECT' });
+  if (!res || !res.ok || !res.snapshot) {
+    throw new Error((res && res.error) || '快照采集失败');
+  }
+  const urls = Array.isArray(res.snapshot.stylesheetUrls)
+    ? res.snapshot.stylesheetUrls
+    : [];
+  const fetchedStyles = await fetchStylesForSidePanel(urls);
+  return {
+    ok: true,
+    tabId,
+    selector: res.selector || '',
+    snapshot: res.snapshot,
+    fetchedStyles,
+  };
 }
 
 function ensureSitesMigrated() {
@@ -331,8 +417,13 @@ function ensureSitesMigrated() {
   });
 }
 
-chrome.runtime.onInstalled.addListener(ensureSitesMigrated);
+chrome.runtime.onInstalled.addListener(() => {
+  ensureSitesMigrated();
+  setupSidePanelMenu();
+});
+chrome.runtime.onStartup.addListener(setupSidePanelMenu);
 ensureSitesMigrated();
+setupSidePanelMenu();
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || !message.type) return;
@@ -342,17 +433,61 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return;
   }
 
+  if (message.type === 'SIDE_PANEL_SNAPSHOT') {
+    collectSidePanelSnapshot(message.tabId, message)
+      .then(sendResponse)
+      .catch((err) =>
+        sendResponse({
+          ok: false,
+          error: err && err.message ? err.message : '快照采集失败',
+        })
+      );
+    return true;
+  }
+
+  if (message.type === 'SIDE_PANEL_SET_REGION') {
+    if (message.tabId != null) {
+      tabMessage(message.tabId, {
+        type: 'SIDE_PANEL_SET_REGION',
+        selector: message.selector || '',
+      })
+        .then(() => sendResponse({ ok: true }))
+        .catch((err) =>
+          sendResponse({ ok: false, error: err && err.message ? err.message : '保存区域失败' })
+        );
+    } else {
+      sendResponse({ ok: true });
+    }
+    return true;
+  }
+
+  if (message.type === 'SIDE_PANEL_PICK') {
+    if (message.tabId != null) {
+      tabMessage(message.tabId, { type: 'SIDE_PANEL_PICK' })
+        .then(() => sendResponse({ ok: true }))
+        .catch((err) =>
+          sendResponse({ ok: false, error: err && err.message ? err.message : '框选失败' })
+        );
+    } else {
+      sendResponse({ ok: true });
+    }
+    return true;
+  }
+
   if (message.type === 'TRANSLATE') {
     const q = String(message.text || '');
-    translateRouter(q, message.tl)
+    const skipStatus = message.skipStatus === true;
+    translateRouter(q, message.tl, message.sl)
       .then(async (result) => {
-        await saveLastTranslate({
-          q,
-          text: result.text,
-          provider: result.provider,
-          fallback: result.fallback,
-          outcome: result.fallback ? 'fallback' : 'ok',
-        });
+        if (!skipStatus) {
+          await saveLastTranslate({
+            q,
+            text: result.text,
+            provider: result.provider,
+            fallback: result.fallback,
+            outcome: result.fallback ? 'fallback' : 'ok',
+          });
+        }
         sendResponse({
           ok: true,
           text: result.text,
@@ -363,13 +498,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       .catch(async (err) => {
         const error =
           err && err.message ? err.message : 'translate failed';
-        await saveLastTranslate({
-          q,
-          text: '',
-          provider: '',
-          fallback: false,
-          outcome: 'failed',
-        });
+        if (!skipStatus) {
+          await saveLastTranslate({
+            q,
+            text: '',
+            provider: '',
+            fallback: false,
+            outcome: 'failed',
+          });
+        }
         sendResponse({
           ok: false,
           error,

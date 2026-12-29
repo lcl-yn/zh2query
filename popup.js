@@ -5,6 +5,7 @@ const openOptions = document.getElementById('openOptions');
 const globalInputEl = document.getElementById('globalInputTranslate');
 const globalTlEl = document.getElementById('globalInputTl');
 const timeoutReturnEl = document.getElementById('timeoutReturn');
+const pageTranslateBtn = document.getElementById('pageTranslateBtn');
 
 function fillGlobalTlOptions() {
   const langs =
@@ -161,6 +162,29 @@ timeoutReturnEl.addEventListener('change', async () => {
 openOptions.addEventListener('click', (e) => {
   e.preventDefault();
   chrome.runtime.openOptionsPage();
+});
+
+async function getActiveTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab;
+}
+
+pageTranslateBtn.addEventListener('click', async () => {
+  const tab = await getActiveTab();
+  if (!tab || tab.id == null) return;
+  if (!chrome.sidePanel || !chrome.sidePanel.open) {
+    alert('当前浏览器不支持原生 Side Panel（需要 Chrome / Edge 114 及以上版本）');
+    return;
+  }
+  pageTranslateBtn.disabled = true;
+  try {
+    await chrome.sidePanel.open({ tabId: tab.id });
+    window.close();
+  } catch (err) {
+    alert('打开中文对照侧边面板失败：' + describeRuntimeError(err));
+  } finally {
+    pageTranslateBtn.disabled = false;
+  }
 });
 
 load();

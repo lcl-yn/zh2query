@@ -9,6 +9,9 @@ const {
   buildAttemptChain,
   microsoftLangCode,
   baiduLangCode,
+  normalizeSourceLang,
+  normalizeTargetLang,
+  microsoftFromLang,
   hasBaiduCredentials,
   canUseBaiduProvider,
   parseBaiduTranslateResponse,
@@ -61,6 +64,19 @@ assert.strictEqual(microsoftLangCode('en'), 'en');
 assert.strictEqual(microsoftLangCode('xx'), 'en');
 
 assert.strictEqual(baiduLangCode('ja'), 'jp');
+assert.strictEqual(baiduLangCode('zh-CN'), 'zh');
+assert.strictEqual(baiduLangCode('auto'), 'auto');
+assert.strictEqual(microsoftLangCode('zh-CN'), 'zh-Hans');
+assert.strictEqual(normalizeSourceLang(undefined), 'auto');
+assert.strictEqual(normalizeSourceLang('zh'), 'zh-CN');
+assert.strictEqual(normalizeSourceLang('JA'), 'ja');
+assert.strictEqual(normalizeTargetLang('zh-CN'), 'zh-CN');
+assert.strictEqual(normalizeTargetLang('zh'), 'zh-CN');
+assert.strictEqual(normalizeTargetLang('en'), 'en');
+assert.strictEqual(normalizeTargetLang(undefined), 'en');
+assert.strictEqual(microsoftFromLang('auto'), '');
+assert.strictEqual(microsoftFromLang('zh-CN'), 'zh-Hans');
+assert.strictEqual(microsoftFromLang('ja'), 'ja');
 assert.strictEqual(hasBaiduCredentials('id', 'sec'), true);
 assert.strictEqual(canUseBaiduProvider('baidu', 'id', 'sec'), true);
 

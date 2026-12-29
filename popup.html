@@ -91,6 +91,41 @@
       .row-timeout {
         margin-top: 8px;
       }
+      .mirror-box {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid #e8eaed;
+      }
+      .mirror-btn {
+        width: 100%;
+        padding: 9px 12px;
+        border: none;
+        border-radius: 6px;
+        background: #1a73e8;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .mirror-btn:hover {
+        background: #1765cc;
+      }
+      .mirror-btn.is-active {
+        background: #188038;
+      }
+      .mirror-btn.is-active:hover {
+        background: #137333;
+      }
+      .mirror-btn:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .mirror-hint {
+        margin-top: 6px;
+        font-size: 11px;
+        line-height: 1.45;
+        color: #5f6368;
+      }
     </style>
   </head>
   <body>
@@ -121,11 +156,20 @@
       按住 <kbd>Alt</kbd>+回车可跳过翻译。
     </p>
     <div class="status muted" id="lastStatus">最近尚无翻译记录</div>
+    <div class="mirror-box">
+      <button type="button" class="mirror-btn" id="pageTranslateBtn">
+        打开中文对照侧边面板
+      </button>
+      <p class="mirror-hint">
+        打开浏览器原生 Side Panel，与当前网页并排展示中文对照对话窗口；复制聊天内容与样式并仅翻译侧边面板副本，原页面保持不变。也可在网页上右键打开。
+      </p>
+    </div>
     <p class="hint-keys">可在选项页为单个网站关闭翻译。</p>
     <div class="links">
       <a href="#" id="openOptions">管理网站与翻译服务…</a>
     </div>
     <script src="shared/sites.js"></script>
+    <script src="shared/runtime-message.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

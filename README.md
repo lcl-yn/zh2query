@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-1.5.6-3b82f6?style=flat-square" />
+  <img alt="version" src="https://img.shields.io/badge/version-1.9.9-3b82f6?style=flat-square" />
   <img alt="manifest" src="https://img.shields.io/badge/Manifest-V3-22c55e?style=flat-square" />
   <img alt="chrome" src="https://img.shields.io/badge/Chrome-supported-4285F4?style=flat-square&logo=googlechrome&logoColor=white" />
   <img alt="edge" src="https://img.shields.io/badge/Edge-supported-0078D4?style=flat-square&logo=microsoftedge&logoColor=white" />
@@ -38,6 +38,7 @@ Chinese   →  translate  →  search in target language
 | 🔌 **多翻译引擎** | Google、微软、必应（免密钥）+ 百度（需密钥） |
 | ⌨️ **Alt + Enter** | 按住 Alt 回车，跳过翻译、原文搜索 |
 | 📝 **全局输入框** | 非名单页也可对当前聚焦输入框译后提交 |
+| 🪞 **中文对照 Side Panel** | 浏览器原生侧边面板与网页并排，展示中文对照对话窗口（复制聊天内容与样式，仅译侧边面板副本），原页面不变 |
 | ⚙️ **每站开关** | 站点级启用 / 禁用，互不影响 |
 
 ---
@@ -63,6 +64,19 @@ Chinese   →  translate  →  search in target language
 4. 需要原文搜索时：按住 <kbd>Alt</kbd> + <kbd>Enter</kbd>
 
 可选：在弹窗中开启「全局输入框翻译」，非名单页面也可对当前输入框译后提交。
+
+**中文对照 Side Panel（浏览器原生侧边面板，与网页并排）**：点击弹窗中的「打开中文对照侧边面板」，或在网页空白处右键选择「打开中文对照侧边面板」。扩展使用浏览器原生 `sidePanel` API 打开一个与当前网页并排的侧边面板，把当前页聊天主区域连同**原站全部样式（外链样式表、内联 `<style>`、Shadow DOM 样式、`html/body` 主题属性与祖先链）**采集进侧边面板内的**隔离 iframe** 中还原渲染，**仅把侧边面板副本里的文字译成中文**，原网页 DOM、文字、样式与交互完全不变，不会被拉伸或遮挡。侧边面板工具条提供「查看原文 / 显示译文」「刷新」「手动选区」「实时跟随（5 秒）」「设置」。点击「手动选区」后，回到网页上移动鼠标，蓝框罩住的范围就是侧边面板将显示的内容（会自动扩展到整段对话区域），**单击左键**即确认并记住该站点选择，按 `Esc` 取消；当自动识别不准（例如显示了侧边导航栏）时可用它纠正。切换标签页时侧边面板自动跟随当前网页。侧边面板只显示对话内容，**不复制网页底部的输入框**（副本中的输入框无法使用，且避免你在输入时触发面板无意义地刷新）。
+
+> 侧边面板位于浏览器窗口左侧还是右侧由浏览器的侧边栏设置决定（扩展 API 无法强制指定左右）；如需调整，可在浏览器侧边栏菜单中切换位置。
+
+```text
+┌───────────────────────────────┬──────────────────────┐
+│ 原网页（完整保持原样）        │  Side Panel 侧边面板  │
+│  AI モード  チャット正文 ...   │  中 中文对照  工具条   │
+│  What the Data Shows ...      │  中文译文对话窗口      │
+│                               │  （原站样式 + 译文）   │
+└───────────────────────────────┴──────────────────────┘
+```
 
 ---
 
@@ -102,6 +116,7 @@ npm run icons     # 重新生成图标
 ## 隐私
 
 - 翻译请求发往你选择的服务商（Google / 微软 / 必应 / 百度）  
+- 中文对照 Side Panel 只在本地读取聊天区 DOM 与样式表，仅把待翻译文本发往所选翻译服务，不上传、不新建标签页  
 - 百度凭证仅存本机，扩展不收集、不上传账号数据  
 - 仅在你配置的网站（及可选的全局输入模式）拦截搜索 / 提交  
 
@@ -117,3 +132,11 @@ npm run icons     # 重新生成图标
 ## License
 
 [MIT](./LICENSE)
+
+---
+
+## 术语备注
+
+- **Popup**：点击工具栏图标弹出的悬浮小气泡窗口（本扩展的搜索设置弹窗）。
+- **Side Panel**：浏览器原生侧边面板（Chrome / Edge `chrome.sidePanel` API；Firefox 旧称 `sidebarAction`），与网页并排展示，位置由浏览器侧边栏设置决定；本扩展的中文对照对话窗口即采用此形态。
+- **Drawer / Side Sheet**：通用 UI 侧滑抽屉组件，通常浮于页面之上并带遮罩（scrim），又分推挤布局与浮层滑入两种；与浏览器原生 Side Panel 不同，也不是 Popup。

@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "中搜译",
-  "version": "1.5.6",
-  "description": "在指定网站将中文搜索词静默译成目标语言再搜索；支持全局输入框翻译、Google/百度/微软/必应、每站开关与 Alt 绕过。",
-  "permissions": ["storage"],
+  "version": "1.9.9",
+  "description": "在指定网站将中文搜索词静默译成目标语言再搜索，并可用浏览器原生 Side Panel 侧边面板并排展示中文对照对话窗口（保留原样式）；支持全局输入框翻译、Google/百度/微软/必应与 Alt 绕过。",
+  "permissions": ["storage", "contextMenus", "sidePanel"],
   "host_permissions": [
     "*://*/*",
     "https://clients5.google.com/*",
@@ -21,6 +21,9 @@
     "default_title": "中搜译"
   },
   "options_page": "options.html",
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
   "content_scripts": [
     {
       "matches": ["*://*/*"],
@@ -28,6 +31,9 @@
         "shared/sites.js",
         "shared/runtime-message.js",
         "shared/editable.js",
+        "shared/mirror-translate.js",
+        "shared/mirror-dom.js",
+        "shared/side-panel-core.js",
         "content.js"
       ],
       "run_at": "document_start"
